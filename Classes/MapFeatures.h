@@ -23,7 +23,6 @@ private:
     cocos2d::Label *notice = nullptr;
     spine::SkeletonAnimation *penguin = nullptr;
     cocos2d::Texture2D *baseHat = nullptr;
-    cocos2d::RefPtr<cocos2d::Texture2D> wornHat;
     MapPage page = MapPage::Daily;
     int stage = 1, activity = 0;
     bool fromPet = false, coinsFromShop = false;

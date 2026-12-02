@@ -1,7 +1,11 @@
 #pragma once
 #include "Campaign.h"
 #include "cocos2d.h"
+namespace spine { class SkeletonAnimation; }
 namespace gameUI {
+spine::SkeletonAnimation *makePenguin(int pet);
+cocos2d::Texture2D *setPenguinHat(spine::SkeletonAnimation *penguin, int hat,
+                                  cocos2d::Texture2D *baseHat = nullptr);
 int levelCount();
 const ice::Level &levelAt(int stage);
 std::string stageLabel(int stage);

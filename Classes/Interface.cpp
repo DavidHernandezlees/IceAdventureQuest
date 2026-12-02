@@ -1,5 +1,7 @@
 #include "Interface.h"
 #include "OriginalLevel.h"
+#include "editor-support/spine/SkeletonAnimation.h"
+#include "editor-support/spine/AttachmentVertices.h"
 #include <sstream>
 #include <unordered_map>
 #include "audio/include/AudioEngine.h"
@@ -196,6 +198,46 @@ MenuItem *button(Node *parent, const std::string &text, float x, float y, float 
     m->setPosition(x, y);
     parent->addChild(m);
     return item;
+}
+spine::SkeletonAnimation *makePenguin(int pet) {
+    const char *roles[]={"roleR","roleB","roleY","roleG","roleP"};
+    auto name=std::string("spine/")+roles[pet];
+    auto penguin=spine::SkeletonAnimation::createWithJsonFile(name+".json",name+".atlas");
+    // The default skin supplies the face and feet. The torso comes from the care skin.
+    penguin->setSkin("clean");
+    penguin->setSlotsToSetupPose();
+    return penguin;
+}
+Texture2D *setPenguinHat(spine::SkeletonAnimation *penguin, int hat, Texture2D *baseHat) {
+    // The red penguin deforms its headwear mesh. The other four use untrimmed quads.
+    auto attachment=penguin->getAttachment("headwear","headwear");
+    spine::AttachmentVertices *rendered=nullptr;
+    const float *originalUV=nullptr;
+    const float *hatUV=nullptr;
+    static const float quad[]={1,1,0,1,0,0,1,0};
+    if (attachment && attachment->type==SP_ATTACHMENT_MESH) {
+        auto mesh=reinterpret_cast<spMeshAttachment *>(attachment);
+        rendered=static_cast<spine::AttachmentVertices *>(mesh->rendererObject);
+        hatUV=mesh->regionUVs;
+        originalUV=mesh->uvs;
+    } else if (attachment && attachment->type==SP_ATTACHMENT_REGION) {
+        auto region=reinterpret_cast<spRegionAttachment *>(attachment);
+        rendered=static_cast<spine::AttachmentVertices *>(region->rendererObject);
+        hatUV=quad;
+        originalUV=region->uvs;
+    }
+    if (rendered) {
+        if (!baseHat) baseHat=rendered->_texture;
+        auto wornHat=hat ? Director::getInstance()->getTextureCache()->addImage(
+            "pets/dress/headwear/headwear"+std::to_string(hat)+".png") : nullptr;
+        // AttachmentVertices borrows the texture. Keep it alive with the actor.
+        penguin->setUserObject(wornHat);
+        rendered->_texture=wornHat ? wornHat : baseHat;
+        const float *uv=wornHat ? hatUV : originalUV;
+        for(int i=0;i<rendered->_triangles->vertCount;++i)
+            rendered->_triangles->verts[i].texCoords={uv[2*i],uv[2*i+1]};
+    }
+    return baseHat;
 }
 bool musicEnabled() {
     auto settings = UserDefault::getInstance();

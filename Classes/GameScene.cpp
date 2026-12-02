@@ -5,6 +5,8 @@
 #include "editor-support/cocostudio/ActionTimeline/CSLoader.h"
 #include "editor-support/cocostudio/ActionTimeline/CCActionTimeline.h"
 #include "ui/CocosGUI.h"
+#include "editor-support/spine/SkeletonAnimation.h"
+#include <limits>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -257,6 +259,81 @@ void caption(Node *parent, const std::string &name, const std::string &value) {
     else if (auto number = dynamic_cast<ui::TextBMFont *>(widget)) number->setString(value);
 }
 
+void fitValue(Node *text, float width) {
+    const float actual = text->getContentSize().width * text->getScaleX();
+    if (actual > width) {
+        text->setScaleX(text->getScaleX() * width / actual);
+        text->setScaleY(text->getScaleY() * width / actual);
+    }
+}
+
+void celebrate(Node *layout, int stars) {
+    auto ribbons = spine::SkeletonAnimation::createWithJsonFile(
+        "spine/GameWinDlg.json", "spine/GameWinDlg.atlas");
+    layout->getChildByName("Node_1")->addChild(ribbons);
+    ribbons->setAnimation(0, "idle", true);
+
+    const auto &wallet = market::wallet();
+    auto mascot = gameUI::makePenguin(wallet.pet);
+    gameUI::setPenguinHat(mascot, wallet.hats[wallet.pet]);
+    mascot->setScale(.62f);
+    layout->getChildByName("Node_2")->addChild(mascot);
+    mascot->setAnimation(0, "win", true);
+
+    for (int i = 1; i <= 3; ++i) {
+        auto star = layout->getChildByName(StringUtils::format("star%d", i));
+        star->setVisible(i <= stars);
+        if (i > stars) continue;
+        const float scale = star->getScale();
+        star->setScale(0);
+        star->runAction(Sequence::create(DelayTime::create(.15f * (i - 1)),
+            EaseBackOut::create(ScaleTo::create(.32f, scale)), nullptr));
+    }
+}
+
+bool creditWinCoins(int amount) {
+    if (amount == 0) return true;
+    return market::change([amount](ice::Rewards &wallet) {
+        wallet.gold += std::min(amount, std::numeric_limits<int>::max() - wallet.gold);
+        return true;
+    });
+}
+
+void showWinCoins(Node *layout, int before, int bonus) {
+    auto bar = layout->getChildByName("coin_bar");
+    auto button = static_cast<ui::Button *>(bar->getChildByName("button"));
+    button->setTouchEnabled(false);
+    auto setBalance = [bar](int amount) {
+        caption(bar, "lbl_coin", std::to_string(amount));
+        fitValue(bar->getChildByName("lbl_coin"), 122);
+    };
+    setBalance(before);
+    auto reward = layout->getChildByName("coinNode");
+    reward->setPositionX(360);
+    caption(reward, "lbl_bonus", std::to_string(bonus));
+    fitValue(reward->getChildByName("lbl_bonus"), 119);
+
+    // The wallet is already saved. Skipping the animation cannot skip a payment.
+    const Vec2 from = reward->getPosition()+reward->getChildByName("img_coin")->getPosition();
+    const Vec2 to = layout->convertToNodeSpace(button->convertToWorldSpace(
+        button->getChildByName("img_coin")->getPosition()));
+    for (int i = 0; i < 10; ++i) {
+        auto coin = layout->getChildByName("coin"+std::to_string(i));
+        coin->setVisible(false);
+        if (i >= std::min(bonus, 5)) continue;
+        coin->setPosition(from);
+        coin->setScale(.65f);
+        ccBezierConfig arc;
+        arc.controlPoint_1 = Vec2(30, 470);
+        arc.controlPoint_2 = Vec2(28, 1090);
+        arc.endPosition = to;
+        coin->runAction(Sequence::create(DelayTime::create(.8f + .07f*i), Show::create(),
+            BezierTo::create(.55f, arc), Hide::create(), nullptr));
+    }
+    if (bonus > 0) bar->runAction(Sequence::create(DelayTime::create(1.55f),
+        CallFunc::create([setBalance]{ setBalance(market::wallet().gold); }), nullptr));
+}
+
 void drawTargets(Node *box, const std::vector<icequest::Target> &goals) {
     static const std::map<int, std::string> icons = {
         {7,"Mission_Line.png"},{8,"Mission_Bomb.png"},{9,"rainbow_big.png"},
@@ -467,12 +544,17 @@ void GameScene::hint() {
     }
 }
 void GameScene::dialog(bool finished) {
+    if (modal) return;
+    const bool win = finished && game->won();
     finishedDialog = finished;
     controls->setVisible(false);
     if (guide) guide->setVisible(false);
-    modal = LayerColor::create(Color4B(7, 22, 46, 180), 720, 1280);
+    if (win) {
+        board->setVisible(false);
+        hud->setVisible(false);
+    }
+    modal = LayerColor::create(win ? Color4B(0, 0, 0, 180) : Color4B(7, 22, 46, 180), 720, 1280);
     addChild(modal, 10);
-    bool win = finished && game->won();
     const std::string file = !finished ? "PauseDlg" : win ? "GameWinDlg" : "GameLoseDlg";
     auto layout = CSLoader::createNode("dialog/" + file + ".csb");
     modal->addChild(layout);
@@ -521,19 +603,28 @@ void GameScene::dialog(bool finished) {
         drawTargets(layout->getChildByName("TargetNodeBox"), game->objectives);
         return;
     }
-    gameUI::saveWin(stage, game->stars(), game->finishScore());
-    for (auto child : layout->getChildren()) {
-        const auto &name = child->getName();
-        if (name.compare(0, 4, "coin") == 0 || name == "btnDouble" || name == "puzzleNode")
-            child->setVisible(false);
-    }
-    caption(layout, "lbl_score", std::to_string(game->finishScore()));
-    caption(layout, "Text_3", gameUI::tr("score"));
-    caption(layout->getChildByName("btn_continue"), "Text_2",
-            gameUI::tr(stage == gameUI::levelCount() ? "finish" : "next"));
-    for (int i = 1; i <= 3; ++i)
-        layout->getChildByName(StringUtils::format("star%d", i))->setVisible(i <= game->stars());
-    bind("btn_continue", [this] {
+    const int stars = game->stars();
+    const int score = game->finishScore();
+    const bool firstClear = stage == gameUI::unlocked() && gameUI::best(stage, "score") == 0;
+    const int bonus = game->finishCoins(firstClear);
+    const int before = market::wallet().gold;
+    const bool paid = creditWinCoins(bonus);
+    gameUI::saveWin(stage, stars, score);
+    layout->getChildByName("btnDouble")->setVisible(false);
+    layout->getChildByName("puzzleNode")->setVisible(false);
+    caption(layout, "lbl_score", std::to_string(score));
+    fitValue(layout->getChildByName("lbl_score"), 118);
+    if (gameUI::lang() != "en") caption(layout, "Text_3", gameUI::tr("score"));
+    celebrate(layout, stars);
+    showWinCoins(layout, before, market::wallet().gold - before);
+    auto next = static_cast<ui::Button *>(layout->getChildByName("btn_continue"));
+    caption(next, "Text_2", gameUI::tr(paid ? "continue" : "retry"));
+    if (!paid) gameUI::label(layout, gameUI::tr("saveError"), 25, 360, 118);
+    bind("btn_continue", [this, paid, bonus, next] {
+        if (!paid && !creditWinCoins(bonus)) {
+            next->setTouchEnabled(true);
+            return;
+        }
         if (stage == gameUI::levelCount()) gameUI::go(MainMenuScene::world(stage));
         else gameUI::go(createStage(stage + 1));
     });

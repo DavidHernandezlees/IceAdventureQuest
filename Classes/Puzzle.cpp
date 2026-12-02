@@ -419,6 +419,16 @@ int Puzzle::finishScore() const {
     }
     return score + (won() ? moves * 300 : 0);
 }
+int Puzzle::finishCoins(bool firstClear) const {
+    if (!layout.original() || !won() || resolving) return 0;
+    // endBonusTime(true) rolls 1..4 coins per unused move. Keep the result
+    // stable when redrawing or retrying a failed wallet write.
+    auto rolls = rng;
+    std::uniform_int_distribution<int> coins(1, 4);
+    int bonus = firstClear ? 20 : 0;
+    for (int i = 0; i < moves; ++i) bonus += coins(rolls);
+    return bonus;
+}
 int Puzzle::stars() const {
     if (layout.original()) return icequest::starsForScore(finishScore(),layout.originalStars);
     return won() ? 1 + (finishScore() >= layout.stars[0]) + (finishScore() >= layout.stars[1]) : 0;

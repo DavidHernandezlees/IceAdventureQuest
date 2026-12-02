@@ -79,13 +79,14 @@ static void mechanics() {
     assert(t.moves==0 && t.outcome()==icequest::Outcome::Playing);
     settle(t);
     assert(t.outcome()==icequest::Outcome::Won && !t.swap(12,11));
+    assert(t.finishCoins(false)==0 && t.finishCoins(true)==20);
     assert(t.objectives[0].remaining==0 && t.objectives[1].remaining==0);
     Puzzle loss(timed,42);
     loss.tick(2);
     assert(loss.outcome()==icequest::Outcome::Lost && !loss.swap(12,11));
     Puzzle m(level,42);
     m.tick(5);
-    assert(m.moves==18);
+    assert(m.moves==18 && m.finishCoins(false)==0);
     for (int k=0;k<3;++k) {
         m.score=level.originalStars[k]-1;
         assert(m.stars()==k);
@@ -156,6 +157,9 @@ static void mechanics() {
     int specials=std::count_if(spread.pieces.begin(),spread.pieces.end(),[](const Piece &p){return p.special();});
     const int finished=spread.score+10000*(spread.moves+specials);
     assert(spread.finishScore()==finished && spread.finishScore()==finished);
+    const int bonus=spread.finishCoins(false);
+    assert(bonus>=spread.moves && bonus<=spread.moves*4 && spread.finishCoins(false)==bonus);
+    assert(spread.finishCoins(true)==bonus+20);
     assert(spread.stars()==icequest::starsForScore(finished,paint.originalStars));
 
     auto masks=level;

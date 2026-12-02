@@ -89,6 +89,7 @@ class Puzzle {
     bool won() const;
     int stars() const;
     int finishScore() const;
+    int finishCoins(bool firstClear) const;
 
   private:
     const Level layout;

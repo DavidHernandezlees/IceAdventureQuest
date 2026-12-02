@@ -4,7 +4,6 @@
 #include "RewardStore.h"
 #include "editor-support/cocostudio/ActionTimeline/CSLoader.h"
 #include "editor-support/spine/SkeletonAnimation.h"
-#include "editor-support/spine/AttachmentVertices.h"
 #include "ui/CocosGUI.h"
 #include "audio/include/AudioEngine.h"
 #include <ctime>
@@ -63,7 +62,7 @@ void MapFeatures::note(const std::string &s) {
 }
 void MapFeatures::show(MapPage next) {
     removeAllChildren();
-    layout=nullptr; notice=nullptr; penguin=nullptr; baseHat=nullptr; wornHat=nullptr; feedback.clear(); page=next;
+    layout=nullptr; notice=nullptr; penguin=nullptr; baseHat=nullptr; feedback.clear(); page=next;
     if (page==MapPage::Interior) {
         layout=InteriorRoom::create(stage,[this]{back();});
         addChild(layout);
@@ -230,12 +229,7 @@ void MapFeatures::pets() {
     bind(bar,"back",[this]{back();});
     const char *actions[]={"food","wash","dress"};
     for(int i=0;i<3;++i) bind(bar,actions[i],[this,i]{petAction(i);});
-    const char *roles[]={"roleR","roleB","roleY","roleG","roleP"};
-    auto name=std::string("spine/")+roles[market::wallet().pet];
-    penguin=spine::SkeletonAnimation::createWithJsonFile(name+".json",name+".atlas");
-    // The default skin supplies the face and feet. The torso comes from the care skin.
-    penguin->setSkin("clean");
-    penguin->setSlotsToSetupPose();
+    penguin=gameUI::makePenguin(market::wallet().pet);
     penguin->setPosition(360, 1280.f / 3);
     penguin->setScale(.72f);
     layout->addChild(penguin);
@@ -258,33 +252,7 @@ void MapFeatures::updatePet() {
     caption(top,"level",number(r.level));
     caption(top,"count",number(r.smiles)+" / "+number(ice::smileGoal(r.level)));
     static_cast<ui::LoadingBar*>(top->getChildByName("bar"))->setPercent(100.f*r.smiles/ice::smileGoal(r.level));
-    // The red penguin deforms its headwear mesh. The other four use untrimmed quads.
-    auto attachment=penguin->getAttachment("headwear","headwear");
-    spine::AttachmentVertices *rendered=nullptr;
-    const float *originalUV=nullptr;
-    const float *hatUV=nullptr;
-    static const float quad[]={1,1,0,1,0,0,1,0};
-    if (attachment && attachment->type==SP_ATTACHMENT_MESH) {
-        auto mesh=reinterpret_cast<spMeshAttachment *>(attachment);
-        rendered=static_cast<spine::AttachmentVertices *>(mesh->rendererObject);
-        hatUV=mesh->regionUVs;
-        originalUV=mesh->uvs;
-    } else if (attachment && attachment->type==SP_ATTACHMENT_REGION) {
-        auto region=reinterpret_cast<spRegionAttachment *>(attachment);
-        rendered=static_cast<spine::AttachmentVertices *>(region->rendererObject);
-        hatUV=quad;
-        originalUV=region->uvs;
-    }
-    if (rendered) {
-        if (!baseHat) baseHat=rendered->_texture;
-        int hat=r.hats[r.pet];
-        wornHat=hat ? Director::getInstance()->getTextureCache()->addImage(
-            "pets/dress/headwear/headwear"+number(hat)+".png") : nullptr;
-        rendered->_texture=wornHat ? wornHat.get() : baseHat;
-        const float *uv=wornHat ? hatUV : originalUV;
-        for(int i=0;i<rendered->_triangles->vertCount;++i)
-            rendered->_triangles->verts[i].texCoords={uv[2*i],uv[2*i+1]};
-    }
+    baseHat=gameUI::setPenguinHat(penguin,r.hats[r.pet],baseHat);
     feedback=tr("food")+" ×"+number(r.food)+"     "+tr("soap")+" ×"+number(r.soap);
     note(feedback);
 }
