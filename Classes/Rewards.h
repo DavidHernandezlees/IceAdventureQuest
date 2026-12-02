@@ -1,5 +1,5 @@
 #pragma once
-#include <array>
+#include "RoomDesign.h"
 #include <cstdint>
 #include <set>
 #include <string>
@@ -18,11 +18,6 @@ constexpr int boosterPrice = 100;
 int localDay(std::int64_t seconds);
 int smileGoal(int level);
 
-// Persisted category order: chair, rug, lamp, art. Style 0 is the starter furnishing.
-constexpr int decorSlots = 4, decorStyles = 3;
-extern const std::array<std::array<int, decorStyles>, decorSlots> decorPrices;
-extern const std::array<int, decorStyles> decorUnlocks;
-
 struct Rewards {
     int gold = 1000, day = -1, streak = 0;
     std::int64_t videoTime = 0;
@@ -31,10 +26,12 @@ struct Rewards {
     std::array<int, 5> hats{};
     int bundles = 0, starChests = 0;
     std::set<std::string> receipts;
-    std::array<int, decorSlots> decorOwned{{1,1,1,1}};
-    std::array<int, decorSlots> decorEquipped{};
+    Rewards() { decorOwned.fill(1); }
+    std::array<int, decorSlots> decorOwned;
+    RoomDesign design = chalet();
     bool ownsDecor(int slot, int style) const;
-    bool furnish(int slot, int style, int mapLevel);
+    int roomPrice(const RoomDesign &next, int mapLevel) const;
+    bool applyRoom(const RoomDesign &next, int mapLevel, int approvedCoins=0);
     int nextDay(int today) const;
     bool claim(int today);
     bool claimStarChest(int stars, int firstBooster, int secondBooster);

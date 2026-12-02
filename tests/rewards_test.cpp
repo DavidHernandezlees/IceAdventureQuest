@@ -59,23 +59,55 @@ int main() {
     assert((chests.boosters==std::array<int,4>{{1,1,1,1}}));
     assert(chests.decode(chests.encode(13),revision) && chests.starChests==3);
     assert(chests.claimStarChest(80,2,3) && chests.boosters[2]==2);
-    // Upgrade an existing wallet, pay just once, and retain all four independent selections.
     ice::Rewards room;
     assert(room.decode("[2,7,300,-1,0,0,0,0,0,0,3,3,0,1,0,0,0,0,0,0,0,[],2]",revision));
     assert(room.starChests==2 && room.ownsDecor(0,0) && !room.ownsDecor(0,1));
-    assert(!room.furnish(0,2,4) && !room.furnish(-1,0,5) && !room.furnish(0,3,5));
-    assert(room.furnish(0,1,1) && room.gold==200);
-    assert(room.furnish(0,1,1) && room.furnish(0,0,1) && room.furnish(0,1,1) && room.gold==200);
-    assert(room.furnish(1,2,5) && room.gold==100);
-    assert(!room.furnish(2,2,5) && !room.ownsDecor(2,2) && room.decorEquipped[2]==0);
-    assert(room.gold==100 && room.decorEquipped[0]==1 && room.decorEquipped[1]==2);
+    assert(room.decode("[3,7,300,-1,0,0,0,0,0,0,3,3,0,1,0,0,0,0,0,0,0,[],2,[[3,1],[1,0],[1,0],[1,0]]]",revision));
+    assert(room.design.pieces[0].style==1 && room.ownsDecor(ice::Chair,1));
+    const auto oldRoom=room.design;
+    for (int i=0;i<ice::themeCount;++i) assert(room.applyRoom(ice::furnished(i),1));
+    assert(room.applyRoom(oldRoom,1) && room.gold==300);
+    ice::Rewards villa;
+    auto set=ice::furnished(3);
+    for (auto &item:set.pieces) item.style=1;
+    // Two chairs, one purchase. Stale quotes and partial payment make no changes.
+    const int total=60+100+70+45+50;
+    assert(villa.roomPrice(set,1)==total && !villa.applyRoom(set,1,total-1));
+    assert(villa.applyRoom(set,1,total) && villa.gold==1000-total);
+    assert(villa.roomPrice(set,1)==0 && !villa.applyRoom(set,1,total));
+    auto layout=oldRoom;
+    layout.theme=1;
+    layout.pieces.emplace_back(ice::Sofa,270,205,80,2,true);
+    assert(!room.applyRoom(layout,5)); // No implicit purchase on drag or undo.
+    assert(!room.applyRoom(layout,4,240));
+    assert(room.applyRoom(layout,5,240) && room.gold==60);
+    assert(room.applyRoom(oldRoom,5) && room.ownsDecor(ice::Sofa,2));
+    assert(room.applyRoom(layout,5) && room.gold==60);
+    layout.pieces.push_back(layout.pieces[4]);
+    layout.pieces.back().x=600;
+    layout.pieces.back().constrain();
+    assert(room.applyRoom(layout,5) && room.gold==60);
+    layout.pieces.back().style=1;
+    assert(!room.applyRoom(layout,5,140) && room.gold==60);
     ice::Rewards restored;
     assert(restored.decode(room.encode(8),revision) && revision==8);
-    assert(restored.decorOwned==room.decorOwned && restored.decorEquipped==room.decorEquipped);
+    assert(restored.decorOwned==room.decorOwned && restored.design==room.design);
     auto malformed=room.encode(9);
-    malformed.replace(malformed.find("[3,1]"),5,"[1,2]");
-    assert(!restored.decode(malformed,revision) && restored.gold==100 && revision==8);
-
+    malformed.replace(malformed.find("270,205"),7,"900,205");
+    assert(!restored.decode(malformed,revision) && restored.design==room.design && revision==8);
+    layout.pieces.clear();
+    assert(room.applyRoom(layout,1));
+    assert(restored.decode(room.encode(9),revision) && restored.design.pieces.empty());
+    for (int i=0;i<=ice::roomCapacity;++i) layout.pieces.emplace_back(ice::Chair,320,110);
+    assert(!room.applyRoom(layout,1));
+    layout.pieces.pop_back();
+    assert(room.applyRoom(layout,1));
+    for (int i=0;i<ice::decorSlots;++i) {
+        ice::PlacedItem piece(i,-48,790,200);
+        assert(!piece.valid());
+        piece.constrain();
+        assert(piece.valid() && piece.x>0 && piece.scale==120);
+    }
     std::ifstream source("Resources/level/1.txt");
     std::ostringstream json;json<<source.rdbuf();
     for(int item=0;item<4;++item) {

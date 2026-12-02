@@ -6,7 +6,7 @@ set(source "${project_root}/Classes")
 
 add_library(puzzle_rules STATIC
     "${source}/Puzzle.cpp" "${source}/LevelRules.cpp" "${source}/OriginalBoard.cpp"
-    "${source}/Rewards.cpp" "${source}/OriginalLevel.cpp" "${source}/Campaign.cpp")
+    "${source}/RoomDesign.cpp" "${source}/Rewards.cpp" "${source}/OriginalLevel.cpp" "${source}/Campaign.cpp")
 target_include_directories(puzzle_rules PUBLIC "${source}" PRIVATE "${project_root}/engine/external")
 target_compile_features(puzzle_rules PUBLIC cxx_std_14)
 

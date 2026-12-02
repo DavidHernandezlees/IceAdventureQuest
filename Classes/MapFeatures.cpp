@@ -48,6 +48,7 @@ MapFeatures *MapFeatures::open(MapPage page,int stage,std::function<void()> clos
     return f;
 }
 void MapFeatures::back() {
+    if (page==MapPage::Interior && static_cast<InteriorRoom *>(layout)->goBack()) return;
     if(page==MapPage::Video) market::leaveVideo();
     if (page==MapPage::Supplies) {show(fromPet ? MapPage::Pets : MapPage::Shop); return;}
     if (page==MapPage::Coins && coinsFromShop) {coinsFromShop=false; show(MapPage::Shop);return;}
@@ -64,7 +65,8 @@ void MapFeatures::show(MapPage next) {
     removeAllChildren();
     layout=nullptr; notice=nullptr; penguin=nullptr; baseHat=nullptr; wornHat=nullptr; feedback.clear(); page=next;
     if (page==MapPage::Interior) {
-        addChild(InteriorRoom::create(stage,[this]{back();}));
+        layout=InteriorRoom::create(stage,[this]{back();});
+        addChild(layout);
         return;
     }
     int gate=page==MapPage::Daily ? 5 : page==MapPage::Pets ? 6 : 0;

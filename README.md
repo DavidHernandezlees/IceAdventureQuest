@@ -37,11 +37,13 @@ Open the map from the pause menu or from the title after clearing level 1. The m
 
 | Button | What you can do |
 | --- | --- |
-| Design | Tap the armchair above Pets to decorate the Alpine Chalet. Choose a furnishing to preview Pine, Glacier, or Ember. Every room starts with four Pine pieces. Glacier is available immediately, and Ember unlocks at map level 5. Buy a style once with game coins, then switch between owned styles for free. Leaving a preview keeps the last applied design. The room is saved offline with the wallet. |
+| Design | Drag furniture from the catalog or tap it to preview a style. Room styles offers five backdrops and optional furnished layouts. Apply a backdrop alone to keep your arrangement. |
 | Daily bonus | Starting at level 5, claim once per local calendar day. The seven days give 100 coins, a hammer, a stripe, 300 coins, a bomb, a rainbow and 500 coins. Missing a day restarts the sequence. |
 | Watch Video | On Android, finish a rewarded ad to receive 100 coins. The next reward becomes available one hour later. |
 | Shop | Buy food, soap and board boosters with earned coins under **Supplies**. The two one-time Play bundles include gold plus hammers, stripes and bombs. The coin counter’s **+** opens the six coin packs. |
 | Pets | Open the pet room at level 6. The other four penguins open at map levels 31, 61, 91 and 121. Feed and wash them to earn smiles. Leveling up unlocks additional headwear. Tap the dress button to cycle accessories. |
+
+The armchair above Pets opens one editable room with up to 24 placements. All 16 Pine pieces are free. Buying Glacier or Ember (map level 5) unlocks that piece for unlimited reuse. Dragging, resizing, flipping and putting away placed furniture save immediately. Tap Next to reach covered items. Choose Pine, Glacier or Ember for a whole furnished layout. The confirmation price counts only distinct pieces you still need to buy. Confirm new styles and layouts to save them. Undo restores up to 16 layouts during a visit and keeps purchases. The room is stored offline with the coin balance. Older wallets retain their chalet and owned styles.
 
 A new wallet starts with 1,000 coins. To use a board booster, tap its inventory icon and then an ordinary gem after the tutorial. The four tools clear a gem, a row, a bomb area or a color. Pet supplies, the smile meter and equipped headwear are saved between sessions. Supply prices and pet-care gains are reconstruction choices.
 

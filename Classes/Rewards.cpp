@@ -15,25 +15,34 @@ const std::array<int, 8> productGold{{100000,40000,20000,6000,2800,500,500,2800}
 
 const std::array<int, 2> bundleBoosters{{1,5}};
 
-const std::array<std::array<int, decorStyles>, decorSlots> decorPrices{{
-    {{0, 100, 180}}, {{0, 60, 100}}, {{0, 80, 140}}, {{0, 50, 90}}
-}};
-const std::array<int, decorStyles> decorUnlocks{{1, 1, 5}};
-
 bool Rewards::ownsDecor(int slot, int style) const {
     return slot >= 0 && slot < decorSlots && style >= 0 && style < decorStyles &&
            (decorOwned[slot] & (1 << style)) != 0;
 }
 
-bool Rewards::furnish(int slot, int style, int mapLevel) {
-    if (slot < 0 || slot >= decorSlots || style < 0 || style >= decorStyles) return false;
-    if (!ownsDecor(slot, style)) {
-        const int price = decorPrices[slot][style];
-        if (mapLevel < decorUnlocks[style] || gold < price) return false;
-        gold -= price;
-        decorOwned[slot] |= (1 << style);
+// Charge once per distinct, unowned style even if a preset uses it twice.
+int Rewards::roomPrice(const RoomDesign &next, int mapLevel) const {
+    if (next.theme < 0 || next.theme >= themeCount || next.pieces.size() > roomCapacity)
+        return -1;
+    int price = 0;
+    auto included = decorOwned;
+    for (const auto &p : next.pieces) {
+        if (!p.valid()) return -1;
+        const int bit = 1 << p.style;
+        if (included[p.kind] & bit) continue;
+        if (mapLevel < decorUnlocks[p.style]) return -1;
+        included[p.kind] |= bit;
+        price += decorPrice(p.kind,p.style);
     }
-    decorEquipped[slot] = style;
+    return price;
+}
+
+bool Rewards::applyRoom(const RoomDesign &next, int mapLevel, int approvedCoins) {
+    const int price = roomPrice(next,mapLevel);
+    if (price < 0 || price != approvedCoins || price > gold) return false;
+    design = next;
+    for (const auto &p : design.pieces) decorOwned[p.kind] |= 1 << p.style;
+    gold -= price;
     return true;
 }
 
@@ -138,7 +147,7 @@ bool Rewards::purchase(int product, const std::string &receipt, int quantity) {
 std::string Rewards::encode(unsigned revision) const {
     rapidjson::StringBuffer buf;
     rapidjson::Writer<rapidjson::StringBuffer> w(buf);
-    w.StartArray(); w.Int(3); w.Uint(revision);
+    w.StartArray(); w.Int(4); w.Uint(revision);
     for (int n : {gold,day,streak}) w.Int(n);
     w.Int64(videoTime);
     for (int n : boosters) w.Int(n);
@@ -148,8 +157,14 @@ std::string Rewards::encode(unsigned revision) const {
     for (const auto &id : receipts) w.String(id.c_str());
     w.EndArray(); w.Int(starChests);
     w.StartArray();
-    for (int slot = 0; slot < decorSlots; ++slot) {
-        w.StartArray(); w.Int(decorOwned[slot]); w.Int(decorEquipped[slot]); w.EndArray();
+    for (int mask : decorOwned) w.Int(mask);
+    w.EndArray();
+    w.StartArray(); w.Int(design.theme);
+    for (const auto &p : design.pieces) {
+        w.StartArray();
+        for (int n : {p.kind, p.style, p.x, p.y, p.scale}) w.Int(n);
+        w.Bool(p.flipped);
+        w.EndArray();
     }
     w.EndArray(); w.EndArray();
     return buf.GetString();
@@ -157,7 +172,7 @@ std::string Rewards::encode(unsigned revision) const {
 bool Rewards::decode(const std::string &json, unsigned &revision) {
     rapidjson::Document d;
     d.Parse(json.c_str());
-    if (!d.IsArray() || d.Size()<22 || d.Size()>24 || !d[0u].IsInt() ||
+    if (!d.IsArray() || d.Size()<22 || d.Size()>25 || !d[0u].IsInt() ||
         d[0u].GetInt()!=static_cast<int>(d.Size()-21) ||
         !d[1].IsUint() || !d[5].IsInt64() || d[5].GetInt64()<0 || !d[21].IsArray()) return false;
     for (unsigned i = 2; i <= 20; ++i)
@@ -171,16 +186,38 @@ bool Rewards::decode(const std::string &json, unsigned &revision) {
     }
     if (d.Size()==24) {
         const auto &room = d[23];
-        if (!room.IsArray() || room.Size()!=decorSlots) return false;
-        for (unsigned slot=0; slot<decorSlots; ++slot) {
+        if (!room.IsArray() || room.Size()!=4) return false;
+        for (unsigned slot=0; slot<4; ++slot) {
             const auto &item = room[slot];
             if (!item.IsArray() || item.Size()!=2 || !item[0u].IsUint() || !item[1].IsUint()) return false;
             const auto mask = item[0u].GetUint(), style = item[1].GetUint();
             if (!(mask & 1u) || mask >= (1u << decorStyles) || style >= decorStyles ||
                 !(mask & (1u << style))) return false;
             r.decorOwned[slot] = static_cast<int>(mask);
-            r.decorEquipped[slot] = static_cast<int>(style);
+            r.design.pieces[slot].style = static_cast<int>(style);
         }
+    }
+    if (d.Size()==25) {
+        const auto &masks = d[23];
+        const auto &layout = d[24];
+        if (!masks.IsArray() || masks.Size()!=decorSlots ||
+            !layout.IsArray() || layout.Empty() || layout.Size()>roomCapacity+1 ||
+            !layout[0u].IsInt()) return false;
+        for (unsigned slot=0; slot<decorSlots; ++slot) {
+            const auto &m = masks[slot];
+            if (!m.IsUint() || !(m.GetUint() & 1u) || m.GetUint() >= (1u << decorStyles)) return false;
+            r.decorOwned[slot]=static_cast<int>(m.GetUint());
+        }
+        RoomDesign room;
+        room.theme=layout[0u].GetInt();
+        for (unsigned i=1; i<layout.Size(); ++i) {
+            const auto &p=layout[i];
+            if (!p.IsArray() || p.Size()!=6 || !p[5].IsBool()) return false;
+            for (unsigned j=0; j<5; ++j) if (!p[j].IsInt()) return false;
+            room.pieces.emplace_back(p[0u].GetInt(),p[2].GetInt(),p[3].GetInt(),
+                                     p[4].GetInt(),p[1].GetInt(),p[5].GetBool());
+        }
+        if (!r.applyRoom(room,1)) return false;
     }
     r.gold=d[2].GetInt(); r.day=d[3].GetInt(); r.streak=d[4].GetInt(); r.videoTime=d[5].GetInt64();
     for (unsigned i=0;i<4;++i) r.boosters[i]=d[6+i].GetInt();
