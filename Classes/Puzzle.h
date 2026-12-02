@@ -52,7 +52,12 @@ struct Crush {
     int cell;
     Piece piece; // The removed piece, before gravity or special creation replaces it.
 };
+struct Collection {
+    int cell;
+    int slot; // Index credited by collectCandy, including repeated target IDs.
+};
 struct Wave {
+    std::vector<Collection> collections;
     std::vector<Crush> crushed;
     std::vector<Swap> flights; // Plane launch and landing cells before gravity.
     std::vector<int> hit;
@@ -101,7 +106,8 @@ class Puzzle {
     void setOriginalOpening();
     int planeTarget(const std::vector<bool> &marked);
     void damageCell(int i, Wave &wave);
-    void revealGround();
+    bool collect(Wave &wave, int cell, icequest::Candy candy);
+    void revealGround(Wave &wave);
     void collectDrops(Wave &wave);
     bool resolving = false;
     int boosterTarget = -1;

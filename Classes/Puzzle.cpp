@@ -300,14 +300,14 @@ Wave Puzzle::resolve(int depth) {
             if (pieces[i].power == Power::Drop && !locked(i)) continue;
             if (painted[i] && bottom[i] == 0) {
                 bottom[i] = 1;
-                icequest::collectCandy(objectives, {47,0,0});
+                collect(wave, i, {47,0,0});
             }
             damageCell(i, wave);
             score += points[i] ? points[i] : 600 + 10 * std::max(1,matchList);
         }
         for (const auto &entry : created)
             if (!pieces[entry.first].occupied()) pieces[entry.first] = entry.second;
-        revealGround();
+        revealGround(wave);
         originalGravity(wave);
         collectDrops(wave);
         return wave;

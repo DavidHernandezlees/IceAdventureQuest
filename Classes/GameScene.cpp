@@ -47,6 +47,19 @@ bool GameScene::start(int n) {
     layout->getChildByName("btn_skip")->setVisible(false);
     layout->getChildByName("lbl_coin")->setVisible(false);
     hud = layout->getChildByName("top_bar");
+    displayedGoals = game->objectives;
+    // The CSB reserves two rows even for a single objective. Center the
+    // icon/count pairs together in the left panel, clear of the moves dial.
+    auto targets = hud->getChildByName("TargetNodeBox");
+    int count = static_cast<int>(displayedGoals.size());
+    targets->setPosition(118, 1205);
+    targets->setScale(count == 4 ? .64f : count == 3 ? .86f : 1.04f);
+    for (int i = 0; i < count; ++i) {
+        auto slot = targets->getChildByName(StringUtils::format("Target%d", i + 1));
+        slot->setScale(1);
+        if (count == 4) slot->setPosition(i%2 ? 76 : -76, i<2 ? 70 : -32);
+        else slot->setPosition((i - (count-1)*.5f) * (count == 3 ? 84 : 98), 19);
+    }
     controls = layout->getChildByName("bottom_bar");
     controls->setPositionY(22);
     const char *icons[]={"Item_1.png","Item_2.png","Item_line.png","Item_3.png"};
@@ -160,7 +173,7 @@ bool GameScene::start(int n) {
     return true;
 }
 void GameScene::update(float dt) {
-    if (modal || game->moves == 0) return;
+    if (modal || waitingForGoals || game->moves == 0) return;
     if (!busy && !guide && selected < 0) {
         idle += dt;
         if (idle >= 5.f) { idle = 0; hint(); }
@@ -380,7 +393,7 @@ void GameScene::refresh() {
         goldStar->setPosition(gray->getPosition());
         goldStar->setVisible(game->score >= level.originalStars[i - 1]);
     }
-    drawTargets(hud->getChildByName("TargetNodeBox"), game->objectives);
+    drawTargets(hud->getChildByName("TargetNodeBox"), displayedGoals);
 }
 void GameScene::showTutorial() {
     if (guide) { guide->removeFromParent(); guide = nullptr; }
@@ -467,6 +480,65 @@ void GameScene::playCrushEffect(const ice::Crush &crush) {
     timeline->setLastFrameCallFunc([anchor] { anchor->runAction(RemoveSelf::create()); });
 }
 
+void GameScene::animateCollections(const ice::Wave &wave) {
+    auto box = hud->getChildByName("TargetNodeBox");
+    int order = 0;
+    for (const auto &event : wave.collections) {
+        int index = event.slot;
+        auto slot = box->getChildByName(StringUtils::format("Target%d", index + 1));
+        auto icon = static_cast<Sprite *>(slot->getChildByName("goalIcon"));
+        if (!icon) {
+            --displayedGoals[index].remaining;
+            continue;
+        }
+
+        // Keep the tile in scene space while gravity replaces the board nodes.
+        Vec2 src = convertToNodeSpace(board->convertToWorldSpace(center(event.cell)));
+        Vec2 dst = convertToNodeSpace(slot->convertToWorldSpace(icon->getPosition()));
+        int id = displayedGoals[index].id;
+        Sprite *tile = id <= 6 ? gameUI::picture(this, StringUtils::format("block_%d.png", id-1),
+                                                  src.x, src.y, cell*.97f) : nullptr;
+        if (!tile) {
+            tile = Sprite::createWithSpriteFrame(icon->getSpriteFrame());
+            tile->setPosition(src);
+            tile->setScale(cell*.92f / tile->getContentSize().width);
+            addChild(tile);
+        }
+        tile->setLocalZOrder(4);
+        float scale = tile->getScale();
+        float endScale = 58.f * box->getScale() / tile->getContentSize().width;
+        ccBezierConfig path;
+        path.controlPoint_1 = Vec2(src.x + (src.x < 360 ? 92 : -92), src.y + 125);
+        path.controlPoint_2 = Vec2(dst.x + 65, dst.y - 110);
+        path.endPosition = dst;
+        // Spread even large blasts over a short interval without delaying input.
+        float delay = order++ * std::min(.065f, .24f / wave.collections.size());
+        ++flying;
+        tile->runAction(Sequence::create(
+            ScaleTo::create(.09f, scale*1.12f), DelayTime::create(delay),
+            EaseSineInOut::create(Spawn::create(BezierTo::create(.55f, path),
+                                                 ScaleTo::create(.55f, endScale), nullptr)),
+            CallFunc::create([this, box, slot, icon, index] {
+                // The puzzle already credited this tile. Only the HUD waits.
+                bool complete = --displayedGoals[index].remaining == 0;
+                drawTargets(box, displayedGoals);
+                float normal = 58.f / icon->getContentSize().width;
+                icon->stopAllActions();
+                icon->runAction(Sequence::create(ScaleTo::create(.07f, normal*1.18f),
+                                                  ScaleTo::create(.14f, normal), nullptr));
+                if (complete) {
+                    auto check = slot->getChildByName("mark_done");
+                    check->setLocalZOrder(1);
+                    float size = check->getScale();
+                    check->setScale(.1f * size);
+                    check->runAction(EaseBackOut::create(ScaleTo::create(.23f, size)));
+                }
+                if (--flying == 0 && waitingForGoals)
+                    runAction(Sequence::create(DelayTime::create(.28f),
+                        CallFunc::create([this] { dialog(true); }), nullptr));
+            }), RemoveSelf::create(), nullptr));
+    }
+}
 void GameScene::cascade(int depth) {
     auto wave = game->resolve(depth);
     if (wave.hit.empty()) {
@@ -474,6 +546,7 @@ void GameScene::cascade(int depth) {
         return;
     }
     gameUI::effect(wave.fired ? "Break-Bomb" : wave.cracked ? "Break-Ice" : "Break-Block");
+    animateCollections(wave);
     for (const auto &crush : wave.crushed)
         playCrushEffect(crush);
     for (const auto &flight : wave.flights) {
@@ -545,6 +618,10 @@ void GameScene::hint() {
 }
 void GameScene::dialog(bool finished) {
     if (modal) return;
+    if (finished && flying > 0) {
+        busy = waitingForGoals = true;
+        return;
+    }
     const bool win = finished && game->won();
     finishedDialog = finished;
     controls->setVisible(false);

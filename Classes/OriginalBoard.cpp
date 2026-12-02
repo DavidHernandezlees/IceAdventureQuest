@@ -139,12 +139,18 @@ int Puzzle::planeTarget(const std::vector<bool> &marked) {
     auto &pool = goals.empty() ? others : goals;
     return pool.empty() ? -1 : pool[std::uniform_int_distribution<int>(0, int(pool.size()) - 1)(rng)];
 }
+bool Puzzle::collect(Wave &wave, int cell, icequest::Candy candy) {
+    int slot = icequest::collectCandy(objectives, candy);
+    if (slot < 0) return false;
+    wave.collections.push_back({cell, slot});
+    return true;
+}
 void Puzzle::damageCell(int i, Wave &wave) {
     auto &piece = pieces[i];
     if (locked(i)) {
         int kind=cage[i] ? 51 : 50;
         int &hp=cage[i] ? cage[i] : frost[i];
-        if (--hp == 0) icequest::collectCandy(objectives,{kind,0,0});
+        if (--hp == 0) collect(wave,i,{kind,0,0});
         wave.cracked=true;
         if (piece.power != Power::Compass || locked(i)) return;
     }
@@ -153,19 +159,19 @@ void Puzzle::damageCell(int i, Wave &wave) {
         wave.cracked = true;
         return;
     }
-    icequest::collectCandy(objectives,{nativeKind(piece.power),piece.color,piece.strength});
+    collect(wave,i,{nativeKind(piece.power),piece.color,piece.strength});
     wave.crushed.push_back({i,piece});
     piece = Piece();
     // Bottom layer codes 2..4 are jelly and 5..7 cover a buried item.
     if (bottom[i] >= 2) {
         if (bottom[i] == 2 || bottom[i] == 5) {
-            icequest::collectCandy(objectives,{bottom[i] == 2 ? 48 : 49,0,0});
+            collect(wave,i,{bottom[i] == 2 ? 48 : 49,0,0});
             bottom[i] = 0;
         } else --bottom[i];
         wave.cracked = true;
     }
 }
-void Puzzle::revealGround() {
+void Puzzle::revealGround(Wave &wave) {
     static const int rows[] = {0,2,1,2,3,2,3};
     static const int cols[] = {0,1,2,2,2,3,3};
     for (int i=0; i<int(hidden.size()); ++i) {
@@ -177,7 +183,7 @@ void Puzzle::revealGround() {
                 covered |= bottom[r*width+c]>=5;
         if (!covered) {
             hidden[i]=0;
-            icequest::collectCandy(objectives,{46,0,shape});
+            collect(wave,i,{46,0,shape});
         }
     }
 }
@@ -244,7 +250,7 @@ void Puzzle::collectDrops(Wave &wave) {
         bool any=false;
         for (int i=0; i<int(pieces.size()); ++i)
             if (pieces[i].power==Power::Drop && layout.originalCells[i].exit && !locked(i)) {
-                if (icequest::collectCandy(objectives,{13,0,pieces[i].strength})>=0) ++dropSlots;
+                if (collect(wave,i,{13,0,pieces[i].strength})) ++dropSlots;
                 pieces[i]=Piece();
                 if (std::find(wave.hit.begin(),wave.hit.end(),i)==wave.hit.end()) wave.hit.push_back(i);
                 any=true;

@@ -62,6 +62,7 @@ Level loadOriginalLevel(const std::string &json) {
         l.objectives.push_back({id, count, count});
     }
     require(!l.objectives.empty(), "no active objective");
+    require(l.objectives.size() <= 4, "too many active objectives");
     const auto &boards = field(d, "boards");
     require(boards.IsArray() && boards.Size() == 1, "linked boards");
     const auto &b = boards[0];

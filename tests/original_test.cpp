@@ -14,7 +14,20 @@ static Level readLevel(const std::string &name) {
 }
 static int settle(Puzzle &game) {
     int depth=0;
-    while (!game.resolve(depth).hit.empty()) assert(++depth<150);
+    for (;;) {
+        auto expected = game.objectives;
+        auto wave = game.resolve(depth);
+        for (const auto &event : wave.collections) {
+            assert(game.playable(event.cell));
+            assert(expected.at(event.slot).remaining > 0);
+            --expected[event.slot].remaining;
+        }
+        for (size_t i = 0; i < expected.size(); ++i)
+            assert(expected[i].remaining == game.objectives[i].remaining);
+        if (wave.hit.empty()) break;
+        ++depth;
+        assert(depth < 150);
+    }
     return depth;
 }
 static int progress(const Puzzle &g) {
@@ -63,7 +76,17 @@ static void mechanics() {
     auto wave=first.resolve(0);
     assert(wave.hit.size()==3 && first.objectives[0].remaining==17 && first.score==1830);
 
-    assert(wave.crushed.size()==3);
+    assert(wave.crushed.size()==3 && wave.collections.size()==3);
+    for (size_t j=0; j<wave.collections.size(); ++j)
+        assert(wave.collections[j].slot==0 && wave.collections[j].cell==wave.crushed[j].cell);
+
+    auto limited=level;
+    limited.objectives={{1,5,5},{2,1,1},{2,1,1}};
+    Puzzle capped(limited,42);
+    assert(capped.playerSwap(12,11));
+    auto events=capped.resolve(0).collections;
+    assert(events.size()==2 && events[0].slot==1 && events[1].slot==2);
+    assert(capped.objectives[0].remaining==5);
     for (const auto &crush : wave.crushed) {
         assert(crush.piece.power==Power::Plain && crush.piece.color==2);
         assert(std::find(wave.hit.begin(),wave.hit.end(),crush.cell)!=wave.hit.end());

@@ -15,7 +15,11 @@ class GameScene : public cocos2d::Scene {
     void swapTiles(int a, int b);
     void cascade(int depth);
     void playCrushEffect(const ice::Crush &crush);
+    void animateCollections(const ice::Wave &wave);
     void done();
+    std::vector<icequest::Target> displayedGoals;
+    int flying = 0;
+    bool waitingForGoals = false;
     void dialog(bool finished);
     void hint();
     void showTutorial();
