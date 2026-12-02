@@ -37,6 +37,7 @@ Open the map from the pause menu or from the title after clearing level 1. The m
 
 | Button | What you can do |
 | --- | --- |
+| Design | Tap the armchair above Pets to decorate the Alpine Chalet. Choose a furnishing to preview Pine, Glacier, or Ember. Every room starts with four Pine pieces. Glacier is available immediately, and Ember unlocks at map level 5. Buy a style once with game coins, then switch between owned styles for free. Leaving a preview keeps the last applied design. The room is saved offline with the wallet. |
 | Daily bonus | Starting at level 5, claim once per local calendar day. The seven days give 100 coins, a hammer, a stripe, 300 coins, a bomb, a rainbow and 500 coins. Missing a day restarts the sequence. |
 | Watch Video | On Android, finish a rewarded ad to receive 100 coins. The next reward becomes available one hour later. |
 | Shop | Buy food, soap and board boosters with earned coins under **Supplies**. The two one-time Play bundles include gold plus hammers, stripes and bombs. The coin counter’s **+** opens the six coin packs. |

@@ -63,5 +63,19 @@
   "cancelled": "Cancelled",
   "pending": "Purchase pending",
   "saveError": "Could not save the reward. Please retry.",
-  "unlockAt": "Unlocks at level"
+  "unlockAt": "Unlocks at level",
+  "roomTitle": "Interior Design",
+  "roomMap": "Design",
+  "roomChalet": "Alpine Chalet",
+  "roomChair": "Chair",
+  "roomRug": "Rug",
+  "roomLamp": "Lamp",
+  "roomArt": "Wall art",
+  "roomPine": "Pine",
+  "roomGlacier": "Glacier",
+  "roomEmber": "Ember",
+  "roomInUse": "In use",
+  "roomUse": "Use this style",
+  "roomBuy": "Buy & use",
+  "roomSaveError": "Could not save your design. Try again."
 }

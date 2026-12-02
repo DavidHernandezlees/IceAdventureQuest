@@ -86,5 +86,19 @@
   "cancelled": "已取消",
   "pending": "購買處理中",
   "saveError": "儲存失敗，請重試。",
-  "unlockAt": "解鎖等級"
+  "unlockAt": "解鎖等級",
+  "roomTitle": "室內設計",
+  "roomMap": "佈置",
+  "roomChalet": "雪山木屋",
+  "roomChair": "扶手椅",
+  "roomRug": "地毯",
+  "roomLamp": "立燈",
+  "roomArt": "掛畫",
+  "roomPine": "青松",
+  "roomGlacier": "冰川",
+  "roomEmber": "晚霞",
+  "roomInUse": "使用中",
+  "roomUse": "使用此款",
+  "roomBuy": "購買並使用",
+  "roomSaveError": "儲存失敗，請再試一次。"
 }

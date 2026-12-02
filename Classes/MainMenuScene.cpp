@@ -1,4 +1,5 @@
 #include "MainMenuScene.h"
+#include "InteriorRoom.h"
 #include "GameScene.h"
 #include "MapFeatures.h"
 #include "RewardStore.h"
@@ -309,6 +310,10 @@ void MainMenuScene::map(int stage, int previousStage) {
     bounceIcon(overlay->getChildByName("btn_video"),2.4f);
     bounceIcon(overlay->getChildByName("btn_onetime"),2.2f);
     bounceIcon(pets,2.6f);
+    auto design=InteriorRoom::mapButton([this]{feature(MapPage::Interior);});
+    design->setPosition({pets->getPositionX(),pets->getPositionY()+158.f});
+    overlay->addChild(design,1);
+    bounceIcon(design,3.2f);
     if (gameUI::mapSlot(unlocked)<6)
         pets->loadTextures("pets/ui/petsLock.png","pets/ui/petsLock.png","",ui::Widget::TextureResType::PLIST);
     auto pin = static_cast<ui::Button *>(overlay->getChildByName("btn_map"));

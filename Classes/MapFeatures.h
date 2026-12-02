@@ -2,7 +2,7 @@
 #include "cocos2d.h"
 
 namespace spine { class SkeletonAnimation; }
-enum class MapPage { Daily, Video, Shop, Coins, Supplies, Pets };
+enum class MapPage { Daily, Video, Shop, Coins, Supplies, Pets, Interior };
 
 class MapFeatures : public cocos2d::LayerColor {
 public:

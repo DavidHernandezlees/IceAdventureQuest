@@ -15,6 +15,28 @@ const std::array<int, 8> productGold{{100000,40000,20000,6000,2800,500,500,2800}
 
 const std::array<int, 2> bundleBoosters{{1,5}};
 
+const std::array<std::array<int, decorStyles>, decorSlots> decorPrices{{
+    {{0, 100, 180}}, {{0, 60, 100}}, {{0, 80, 140}}, {{0, 50, 90}}
+}};
+const std::array<int, decorStyles> decorUnlocks{{1, 1, 5}};
+
+bool Rewards::ownsDecor(int slot, int style) const {
+    return slot >= 0 && slot < decorSlots && style >= 0 && style < decorStyles &&
+           (decorOwned[slot] & (1 << style)) != 0;
+}
+
+bool Rewards::furnish(int slot, int style, int mapLevel) {
+    if (slot < 0 || slot >= decorSlots || style < 0 || style >= decorStyles) return false;
+    if (!ownsDecor(slot, style)) {
+        const int price = decorPrices[slot][style];
+        if (mapLevel < decorUnlocks[style] || gold < price) return false;
+        gold -= price;
+        decorOwned[slot] |= (1 << style);
+    }
+    decorEquipped[slot] = style;
+    return true;
+}
+
 int localDay(std::int64_t seconds) {
     // Civil day number stays consecutive across daylight-saving transitions.
     std::time_t time = static_cast<std::time_t>(seconds);
@@ -116,7 +138,7 @@ bool Rewards::purchase(int product, const std::string &receipt, int quantity) {
 std::string Rewards::encode(unsigned revision) const {
     rapidjson::StringBuffer buf;
     rapidjson::Writer<rapidjson::StringBuffer> w(buf);
-    w.StartArray(); w.Int(2); w.Uint(revision);
+    w.StartArray(); w.Int(3); w.Uint(revision);
     for (int n : {gold,day,streak}) w.Int(n);
     w.Int64(videoTime);
     for (int n : boosters) w.Int(n);
@@ -124,23 +146,41 @@ std::string Rewards::encode(unsigned revision) const {
     for (int n : hats) w.Int(n);
     w.StartArray();
     for (const auto &id : receipts) w.String(id.c_str());
-    w.EndArray(); w.Int(starChests); w.EndArray();
+    w.EndArray(); w.Int(starChests);
+    w.StartArray();
+    for (int slot = 0; slot < decorSlots; ++slot) {
+        w.StartArray(); w.Int(decorOwned[slot]); w.Int(decorEquipped[slot]); w.EndArray();
+    }
+    w.EndArray(); w.EndArray();
     return buf.GetString();
 }
 bool Rewards::decode(const std::string &json, unsigned &revision) {
     rapidjson::Document d;
     d.Parse(json.c_str());
-    if (!d.IsArray() || (d.Size()!=22 && d.Size()!=23) || !d[0u].IsInt() ||
-        d[0u].GetInt()!=(d.Size()==22 ? 1 : 2) ||
+    if (!d.IsArray() || d.Size()<22 || d.Size()>24 || !d[0u].IsInt() ||
+        d[0u].GetInt()!=static_cast<int>(d.Size()-21) ||
         !d[1].IsUint() || !d[5].IsInt64() || d[5].GetInt64()<0 || !d[21].IsArray()) return false;
     for (unsigned i = 2; i <= 20; ++i)
         if (i != 5 && (!d[i].IsInt() || d[i].GetInt() < (i == 3 ? -1 : 0))) return false;
     if (d[4].GetInt()>7 || d[12].GetInt()>4 || d[13].GetInt()<1 || d[13].GetInt()>115 ||
         d[14].GetInt()>=smileGoal(d[13].GetInt()) || d[15].GetInt()>3) return false;
     Rewards r;
-    if (d.Size()==23) {
+    if (d.Size()>=23) {
         if (!d[22].IsInt() || d[22].GetInt()<0 || d[22].GetInt()>std::numeric_limits<int>::max()/20) return false;
         r.starChests=d[22].GetInt();
+    }
+    if (d.Size()==24) {
+        const auto &room = d[23];
+        if (!room.IsArray() || room.Size()!=decorSlots) return false;
+        for (unsigned slot=0; slot<decorSlots; ++slot) {
+            const auto &item = room[slot];
+            if (!item.IsArray() || item.Size()!=2 || !item[0u].IsUint() || !item[1].IsUint()) return false;
+            const auto mask = item[0u].GetUint(), style = item[1].GetUint();
+            if (!(mask & 1u) || mask >= (1u << decorStyles) || style >= decorStyles ||
+                !(mask & (1u << style))) return false;
+            r.decorOwned[slot] = static_cast<int>(mask);
+            r.decorEquipped[slot] = static_cast<int>(style);
+        }
     }
     r.gold=d[2].GetInt(); r.day=d[3].GetInt(); r.streak=d[4].GetInt(); r.videoTime=d[5].GetInt64();
     for (unsigned i=0;i<4;++i) r.boosters[i]=d[6+i].GetInt();

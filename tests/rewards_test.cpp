@@ -59,6 +59,23 @@ int main() {
     assert((chests.boosters==std::array<int,4>{{1,1,1,1}}));
     assert(chests.decode(chests.encode(13),revision) && chests.starChests==3);
     assert(chests.claimStarChest(80,2,3) && chests.boosters[2]==2);
+    // Upgrade an existing wallet, pay just once, and retain all four independent selections.
+    ice::Rewards room;
+    assert(room.decode("[2,7,300,-1,0,0,0,0,0,0,3,3,0,1,0,0,0,0,0,0,0,[],2]",revision));
+    assert(room.starChests==2 && room.ownsDecor(0,0) && !room.ownsDecor(0,1));
+    assert(!room.furnish(0,2,4) && !room.furnish(-1,0,5) && !room.furnish(0,3,5));
+    assert(room.furnish(0,1,1) && room.gold==200);
+    assert(room.furnish(0,1,1) && room.furnish(0,0,1) && room.furnish(0,1,1) && room.gold==200);
+    assert(room.furnish(1,2,5) && room.gold==100);
+    assert(!room.furnish(2,2,5) && !room.ownsDecor(2,2) && room.decorEquipped[2]==0);
+    assert(room.gold==100 && room.decorEquipped[0]==1 && room.decorEquipped[1]==2);
+    ice::Rewards restored;
+    assert(restored.decode(room.encode(8),revision) && revision==8);
+    assert(restored.decorOwned==room.decorOwned && restored.decorEquipped==room.decorEquipped);
+    auto malformed=room.encode(9);
+    malformed.replace(malformed.find("[3,1]"),5,"[1,2]");
+    assert(!restored.decode(malformed,revision) && restored.gold==100 && revision==8);
+
     std::ifstream source("Resources/level/1.txt");
     std::ostringstream json;json<<source.rdbuf();
     for(int item=0;item<4;++item) {

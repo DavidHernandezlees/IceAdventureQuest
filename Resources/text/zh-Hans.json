@@ -86,5 +86,19 @@
   "cancelled": "已取消",
   "pending": "购买处理中",
   "saveError": "保存失败，请重试。",
-  "unlockAt": "解锁等级"
+  "unlockAt": "解锁等级",
+  "roomTitle": "室内设计",
+  "roomMap": "装修",
+  "roomChalet": "雪山木屋",
+  "roomChair": "扶手椅",
+  "roomRug": "地毯",
+  "roomLamp": "落地灯",
+  "roomArt": "挂画",
+  "roomPine": "青松",
+  "roomGlacier": "冰川",
+  "roomEmber": "晚霞",
+  "roomInUse": "使用中",
+  "roomUse": "使用此款",
+  "roomBuy": "购买并使用",
+  "roomSaveError": "保存失败，请重试。"
 }

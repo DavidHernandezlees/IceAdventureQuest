@@ -1,4 +1,5 @@
 #include "MapFeatures.h"
+#include "InteriorRoom.h"
 #include "Interface.h"
 #include "RewardStore.h"
 #include "editor-support/cocostudio/ActionTimeline/CSLoader.h"
@@ -43,7 +44,7 @@ MapFeatures *MapFeatures::open(MapPage page,int stage,std::function<void()> clos
     if (!f || !f->initWithColor(Color4B(13,36,68,184),720,1280)) { CC_SAFE_DELETE(f); return nullptr; }
     f->autorelease(); f->stage=stage; f->close=std::move(close);
     f->show(page);
-    f->schedule(CC_SCHEDULE_SELECTOR(MapFeatures::refresh),0.5f);
+    if (page!=MapPage::Interior) f->schedule(CC_SCHEDULE_SELECTOR(MapFeatures::refresh),0.5f);
     return f;
 }
 void MapFeatures::back() {
@@ -62,6 +63,10 @@ void MapFeatures::note(const std::string &s) {
 void MapFeatures::show(MapPage next) {
     removeAllChildren();
     layout=nullptr; notice=nullptr; penguin=nullptr; baseHat=nullptr; wornHat=nullptr; feedback.clear(); page=next;
+    if (page==MapPage::Interior) {
+        addChild(InteriorRoom::create(stage,[this]{back();}));
+        return;
+    }
     int gate=page==MapPage::Daily ? 5 : page==MapPage::Pets ? 6 : 0;
     if (stage<gate) {
         gameUI::panel(this,75,485,570,310,Color4F(.04f,.19f,.35f,.98f));

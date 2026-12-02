@@ -86,5 +86,19 @@
   "cancelled": "キャンセルしました",
   "pending": "購入を保留中",
   "saveError": "保存できませんでした。もう一度お試しください。",
-  "unlockAt": "解放レベル"
+  "unlockAt": "解放レベル",
+  "roomTitle": "インテリア",
+  "roomMap": "もようがえ",
+  "roomChalet": "雪山のロッジ",
+  "roomChair": "チェア",
+  "roomRug": "ラグ",
+  "roomLamp": "ランプ",
+  "roomArt": "壁飾り",
+  "roomPine": "フォレスト",
+  "roomGlacier": "氷河",
+  "roomEmber": "夕映え",
+  "roomInUse": "使用中",
+  "roomUse": "このスタイルを使う",
+  "roomBuy": "購入して使う",
+  "roomSaveError": "保存できませんでした。もう一度お試しください。"
 }
