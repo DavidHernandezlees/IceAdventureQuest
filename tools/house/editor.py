@@ -9,7 +9,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from catalog import Catalog
 
-VIEWS = ("iso", "top", "reverse")
+VIEWS = ("iso", "top", "reverse", "ne", "sw")
 FINISHES = ("Honey Cottage", "Lilac Loft", "Rose Garden", "Seaside Mint", "Orchard Green")
 COLORS = ("#f6cc89", "#c9b9eb", "#f6b5bf", "#8dcfca", "#b5d79e")
 
@@ -143,7 +143,7 @@ class Studio:
                 row(label, "size"+str(i), e["size"][i])
             row("Mint finish (coins)", "price0", e["prices"][0])
             row("Berry finish (coins)", "price1", e["prices"][1])
-            ttk.Button(self.form, text="Import 3 PNG views…", command=self.import_art).grid(row=self.line, columnspan=2, sticky="w", pady=8)
+            ttk.Button(self.form, text="Import 5 PNG views…", command=self.import_art).grid(row=self.line, columnspan=2, sticky="w", pady=8)
         self.dirty = False
         self.status.set("")
         self.draw()
@@ -241,7 +241,7 @@ class Studio:
                     img.tk.call(img,"copy",self.sheet,"-from",x,y,x+96,y+96, "-to",0,0)
                     img=img.zoom(2)
                 else:
-                    c.create_text(w/2,h/2,text="Import the three camera views.",fill="#544646")
+                    c.create_text(w/2,h/2,text="Import the five artwork views.",fill="#544646")
                     return
                 self.photo=img
                 c.create_image(w/2,h/2-18,image=img)

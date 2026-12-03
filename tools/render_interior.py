@@ -362,9 +362,10 @@ def render(scene,res,name,rows=4):
 def atlas(style,view):
     scene=reset();materials(style);sunlight()
     top=view=='top'
-    if view=='reverse':
-        direction=Vector((-1,1,1)).normalized()
-        right=-RIGHT
+    if view in ('reverse','ne','sw'):
+        dx,dy={'reverse':(-1,1),'ne':(1,1),'sw':(-1,-1)}[view]
+        direction=Vector((dx,dy,1)).normalized()
+        right=Vector((-dy,dx,0)).normalized()
         up=direction.cross(right)
     else:
         direction=WORLD_Z if top else EYE
@@ -377,6 +378,6 @@ def atlas(style,view):
         for o in set(scene.objects)-prev:o.location+=offset
     render(scene,1280,view+str(style),6)
 if __name__=='__main__':
-    views=sys.argv[sys.argv.index('--')+2:] or ['iso','top','reverse']
+    views=sys.argv[sys.argv.index('--')+2:] or ['iso','top','reverse','ne','sw']
     for style in range(3):
         for view in views:atlas(style,view)

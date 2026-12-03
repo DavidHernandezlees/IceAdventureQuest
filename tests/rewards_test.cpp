@@ -214,6 +214,46 @@ int main() {
         assert(village.applyRoom(newRoom,1,0,4));
         assert(restored.decode(village.encode(26),revision) && restored.room(4)==newRoom);
     }
+    // Four physical facings, independently mirrored, share one save across all views.
+    for (int kind=0;kind<ice::decorSlots;++kind) for (bool flip:{false,true}) {
+        ice::RoomDesign room;
+        room.pieces.emplace_back(kind,420,420,80,0,flip);
+        auto &item=room.pieces.front();item.constrain();
+        if (item.onWall()) ice::mount(item,{.34f,0,1.44f},ice::North,0);
+        else ice::setRoomPosition(item,{.34f,-.48f,0},false);
+        auto anchor=ice::roomPosition(item);
+        auto originalSize=ice::footprint(item);
+        std::set<int> angles;
+        for (int r=0;r<4;++r) {
+            const auto pose=interior::pose(item);
+            const int image=pose.image(interior::View::Corner);
+            angles.insert(image);
+            assert(image!=pose.image(interior::View::Opposite) && pose.image(interior::View::Plan)==1);
+            assert(item.turns==r && item.flipped==flip);
+            if (item.onWall()) {
+                assert(ice::wallSide(item)==static_cast<ice::Wall>(r));
+                auto camera=interior::lens(ice::oppositeWall(ice::wallSide(item))?interior::View::Opposite:interior::View::Corner);
+                auto world=ice::roomPosition(item);auto point=camera.screen(world,ice::roomSpecs[0]);
+                ice::Wall side;auto hit=camera.wall(point.x,point.y,ice::roomSpecs[0],side);
+                assert(side==ice::wallSide(item) && std::abs(hit.z-world.z)<.001f);
+            } else {
+                auto q=ice::roomPosition(item);auto size=ice::footprint(item);
+                assert(std::abs(q.x-anchor.x)<.035f && std::abs(q.y-anchor.y)<.035f);
+                assert(size.width==(r%2?originalSize.depth:originalSize.width));
+            }
+            assert(village.applyRoom(room,1,0,1));
+            assert(restored.decode(village.encode(34),revision) && restored.room(1)==room);
+            ice::rotateItem(item,0);
+        }
+        assert(angles.size()==4 && item.turns==0);
+    }
+    auto v7=v6;v7[1]='7';
+    assert(restored.decode(v7,revision) && restored.room(0).pieces[0].turns==0);
+    auto badTurns=restored.encode(35);
+    auto where=badTurns.find("false,0]");
+    assert(where!=std::string::npos);
+    badTurns[where+6]='4';
+    assert(!restored.decode(badTurns,revision) && restored.room(0).pieces[0].turns==0);
     // A pinch holds its focal point, panning clamps at edges, and zoom-out centres.
     interior::Camera camera;
     camera.focus(220,400,220,400,2);

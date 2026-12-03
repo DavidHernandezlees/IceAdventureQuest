@@ -159,5 +159,6 @@
   "roomFir": "雪のモミの木",
   "roomTent": "遊びのテント",
   "roomCornerView": "最初の角から",
-  "roomOppositeView": "反対の角から"
+  "roomOppositeView": "反対の角から",
+  "roomRotate": "回転"
 }

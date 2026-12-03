@@ -14,17 +14,19 @@ Select **Rooms → Add new…**. Choose a display name, width, depth, bay corner
 
 ## Add furniture
 
-Select **Furniture → Add new…**. Enter a display name, floor footprint and height in metres, placement type, and prices for the Mint and Berry finishes. The Peach finish is free. Reuse a model from the artwork list, or select **Import 3 PNG views…** for a new design. The editor accepts a translation key in place of a display name. Add that key to the files in `Resources/text/` for localized labels.
+Select **Furniture → Add new…**. Enter a display name, floor footprint and height in metres, placement type, and prices for the Mint and Berry finishes. The Peach finish is free. Reuse a model from the artwork list, or select **Import 5 PNG views…** for a new design. The editor accepts a translation key in place of a display name. Add that key to the files in `Resources/text/` for localized labels.
 
-For custom artwork, export the same model at the same scale to three transparent 320 × 320 PNGs. Each square spans 3.36 metres. Leave a transparent margin around the silhouette. Measure pixel coordinates from the top left.
+For custom artwork, export the same model at the same scale to five transparent 320 × 320 PNGs. Each square spans 3.36 metres. Leave a transparent margin around the silhouette. Measure pixel coordinates from the top left.
 
 | File prompt | Camera position | Floor-center anchor |
 | --- | --- | --- |
 | iso | Camera at (+1, −1, +1), looking at the origin | (160, 217) |
 | top | Directly overhead, world +Y at the top | (160, 160) |
 | reverse | Camera at (−1, +1, +1), looking at the origin | (160, 217) |
+| ne | Camera at (+1, +1, +1), looking at the origin | (160, 217) |
+| sw | Camera at (−1, −1, +1), looking at the origin | (160, 217) |
 
-Use orthographic projection in all three pictures. The two corner views use a 35.264° elevation. Both read the same item position, size, and orientation. Custom art gets palette tints for the two additional finishes. The built-in toy assets are rendered separately in all three finishes by `tools/render_interior.py`.
+Use orthographic projection for all pictures. Each diagonal uses a 35.264° elevation with camera up pointing toward world +Z. Keep the model fixed between renders. The game selects a picture based on the corner, rotation and mirror setting. Existing three-image custom entries use mirrored art for the two missing angles until you import all five pictures. Custom art gets palette tints for the two additional finishes. The built-in toy assets are rendered separately in all three finishes by `tools/render_interior.py`.
 
 ## Ship an update
 
@@ -32,4 +34,4 @@ Save the entry, review the changes to `content/house.json` and any new images in
 
 On Windows, build the playhouse preview with `gradlew.bat -PhousePreview :app:assembleDebug`. For an in-place update, Android requires the same signing key as the installed APK.
 
-To try a new entry on Android, open **Design → House plan** and tap the new room. Select **All furniture** to find a new piece, place it, compare the two corner views, and reopen the room to verify its save.
+To try a new entry on Android, open **Design → House plan** and tap the new room. Select **All furniture** to find a new piece, place it, turn it using **Rotate**, compare the two corner views, and reopen the room to verify its save.

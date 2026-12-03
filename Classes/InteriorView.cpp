@@ -9,7 +9,7 @@ namespace interior {
 namespace {
 #include "InteriorSprites.inc"
 constexpr float tile=320, tileMetres=3.36f, isoAnchor=tile*(.5f+.60f/tileMetres);
-const char *const viewFiles[]={"iso","top","reverse"};
+const char *const viewFiles[]={"iso","top","reverse","ne","sw"};
 const int *crop(int kind,int style,int imageView) {
     const auto &f=ice::furnishings[kind];
     return f.art<0?f.crop[imageView]:spriteRects[imageView][style][f.art];
@@ -48,10 +48,12 @@ int roomAt(Vec2 q) {
     return -1;
 }
 bool onWall(Vec2 point,View view,int id) {
-    bool left;const auto &r=ice::roomSpecs[id];
-    const auto p=lens(view).wall(point.x,point.y,r,left);
-    return p.z>=0 && p.z<=2.85f && (left?p.y>=-r.depth/2+r.bay && p.y<=r.depth/2
-                                       :p.x>=-r.width/2 && p.x<=r.width/2);
+    ice::Wall side;const auto &r=ice::roomSpecs[id];
+    const auto p=lens(view).wall(point.x,point.y,r,side);
+    if (p.z<0 || p.z>2.85f) return false;
+    if (side==ice::East || side==ice::West) return p.y>=-r.depth/2+r.bay && p.y<=r.depth/2;
+    const float limit=r.width/2-(side==ice::South?r.bay:0);
+    return std::abs(p.x)<=limit;
 }
 bool onFloor(Vec2 point,View view,int id) {
     auto q=floorFromScreen(point,view,id);auto &r=ice::roomSpecs[id];
@@ -63,14 +65,16 @@ Vec2 position(const ice::PlacedItem &p,View view,int id) {
 }
 void positionAt(ice::PlacedItem &p,Vec2 point,View view,int id) {
     auto q=ice::roomPosition(p,id); const auto &r=ice::roomSpecs[id];
-    bool left=false;
+    ice::Wall side=ice::North;
     if (view==View::Plan || !p.onWall()) {
         auto xy=floorFromScreen(point,view,id);q.x=xy.x;q.y=xy.y;
-        left=q.x+r.width/2<r.depth/2-q.y;
+        float distances[]={r.depth/2-q.y,r.width/2-q.x,r.depth/2+q.y,r.width/2+q.x};
+        side=static_cast<ice::Wall>(std::min_element(distances,distances+4)-distances);
     } else {
-        q=lens(view).wall(point.x,point.y,r,left);
+        q=lens(view).wall(point.x,point.y,r,side);
     }
-    ice::setRoomPosition(p,q,left,id);
+    if (p.onWall()) ice::mount(p,q,side,id);
+    else ice::setRoomPosition(p,q,false,id);
 }
 void thumbnail(Node *parent,int kind,int style,Rect box) {
     auto sprite=model(kind,style,0);
@@ -110,10 +114,15 @@ Node *piece(Node *parent,const ice::PlacedItem &p,View view,int id,bool selected
     parent->addChild(node,depth(p,id,view));
     node->setPosition(position(p,view,id));
     const bool overhead=view==View::Plan;
-    const bool turn=p.onWall()?p.x<360:p.flipped;
-    const int imageView=overhead?1:view==View::Corner?0:2;
-    // The north and west walls are cut away when looking from the opposite corner.
-    if (view==View::Opposite && p.onWall()) return node;
+    if (!overhead && p.onWall() && (view==View::Opposite)!=ice::oppositeWall(ice::wallSide(p))) return node;
+    auto facing=pose(p);
+    int imageView=facing.image(view);
+    const auto &asset=ice::furnishings[p.kind];
+    if (asset.art<0 && imageView>=3 && !asset.crop[imageView][2]) {
+        // Legacy three-image custom catalogs can be upgraded in the desktop editor.
+        imageView=imageView==3?0:2;
+        facing.mirrored=!facing.mirrored;
+    }
     auto sprite=model(p.kind,p.style,imageView);
     if (!sprite) return node;
     if(overhead && ice::roomSpecs[id].north) node->setRotation(180);
@@ -123,13 +132,12 @@ Node *piece(Node *parent,const ice::PlacedItem &p,View view,int id,bool selected
     const float unit=camera.scale(ice::roomSpecs[id]);
     const float scale=(overhead?planScale():unit)*tileMetres/tile*p.scale/100.f;
     Vec2 center((r[0]+r[2]*.5f-tile*.5f)*scale,((overhead?tile*.5f:isoAnchor)-r[1]-r[3]*.5f)*scale);
-    if (turn) {
-        if (overhead) {
-            // Mirroring across the isometric centreline swaps x and -y in world space.
-            std::swap(center.x,center.y); center=-center;
-            sprite->setFlippedX(true);sprite->setRotation(-90);
-        } else { center.x=-center.x; sprite->setFlippedX(true); }
-    }
+    sprite->setFlippedX(facing.mirrored);
+    if (overhead) {
+        if (facing.mirrored) center={-center.y,-center.x};
+        for (int i=0;i<facing.turns;++i) center={center.y,-center.x};
+        sprite->setRotation(90.f*(facing.turns-int(facing.mirrored)));
+    } else if (facing.mirrored) center.x=-center.x;
     sprite->setName("model"); sprite->setPosition(center);sprite->setScale(scale);
     node->addChild(sprite,2);
     auto f=ice::footprint(p);

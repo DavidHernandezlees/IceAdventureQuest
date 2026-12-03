@@ -24,10 +24,10 @@ void PlacedItem::constrain() {
 }
 bool PlacedItem::operator==(const PlacedItem &p) const {
     return kind==p.kind && style==p.style && x==p.x && y==p.y &&
-           scale==p.scale && flipped==p.flipped;
+           scale==p.scale && flipped==p.flipped && turns==p.turns;
 }
 bool PlacedItem::valid() const {
-    if (kind<0 || kind>=decorSlots || style<0 || style>=decorStyles) return false;
+    if (kind<0 || kind>=decorSlots || style<0 || style>=decorStyles || turns<0 || turns>3) return false;
     auto bounded=*this;
     bounded.constrain();
     return bounded==*this;
@@ -96,7 +96,7 @@ Range savedRange(const PlacedItem &p) {
 }
 Footprint footprint(const PlacedItem &p) {
     auto f=furnishings[p.kind].shape;
-    if (p.flipped && !p.onWall()) std::swap(f.width,f.depth);
+    if (!p.onWall() && (p.flipped!=bool(p.turns%2))) std::swap(f.width,f.depth);
     float scale=p.scale/100.f;
     return {f.width*scale,f.depth*scale,f.height*scale};
 }
@@ -109,53 +109,85 @@ float frontLimit(const RoomSpec &r,const Footprint &f) {
     float straightHalf=(r.width-.12f-f.width)*.5f;
     return -(r.depth-.12f-f.depth)*.5f+std::max(0.f,r.bay-straightHalf);
 }
+Wall wallSide(const PlacedItem &p) {
+    const int base=p.x<roomSize/2?West:North;
+    return static_cast<Wall>((base+p.turns)%4);
+}
+bool oppositeWall(Wall side) { return side==East || side==South; }
+namespace {
+bool sideWall(Wall side) { return side==East || side==West; }
+struct WallRange {float from,to;};
+WallRange wallRange(Wall side,const RoomSpec &room,const Footprint &f) {
+    const float margin=.12f+f.width/2;
+    if (sideWall(side)) return {-room.depth/2+room.bay+margin,room.depth/2-margin};
+    const float bay=side==South?room.bay:0.f;
+    return {-room.width/2+bay+margin,room.width/2-bay-margin};
+}
+}
 RoomPoint roomPosition(const PlacedItem &p,int id) {
     const auto &room=roomSpecs[id];
     const auto r=savedRange(p); const auto f=footprint(p);
     float u=ratio(p.x,r.xmin,r.xmax), v=ratio(p.y,r.ymin,r.ymax);
     if (p.onWall()) {
+        const auto side=wallSide(p);
+        const auto span=wallRange(side,room,f);
+        float along=p.x<roomSize/2?2*u:2*u-1;
+        if (oppositeWall(side)) along=1-along;
+        along=span.from+along*(span.to-span.from);
         const float z=.88f+v*(2.65f-f.height-.88f);
-        if (u<.5f) return {-room.width/2+.16f,room.bay/2+(u*2-.5f)*(room.depth-room.bay-.24f-f.width),z};
-        return {((u-.5f)*2-.5f)*(room.width-.24f-f.width),room.depth/2-.16f,z};
+        if (sideWall(side)) return {(side==West?-1:1)*(room.width/2-.16f),along,z};
+        return {along,(side==South?-1:1)*(room.depth/2-.16f),z};
     }
     const float front=frontLimit(room,f),back=(room.depth-.12f-f.depth)*.5f;
     const float y=front+v*(back-front);
     return {(2*u-1)*halfSpan(room,f,y),y,0};
 }
-void setRoomPosition(PlacedItem &p,RoomPoint q,bool leftWall,int id) {
-    const auto &room=roomSpecs[id];
-    const auto r=savedRange(p);auto f=footprint(p);
-    float u,v;
-    if (p.onWall()) {
-        float half=(room.width-.24f-f.width)/2;
-        float along=(room.depth-room.bay-.24f-f.width)/2;
-        u=leftWall?.5f*ratio(q.y-room.bay/2,-along,along):.5f+.5f*ratio(q.x,-half,half);
-        v=ratio(q.z,.88f,2.65f-f.height);
-    } else {
-        const float front=frontLimit(room,f),back=(room.depth-.12f-f.depth)*.5f;
-        v=ratio(q.y,front,back);
-        const float dx=halfSpan(room,f,front+v*(back-front));
-        u=ratio(q.x,-dx,dx);
-    }
+void mount(PlacedItem &p,RoomPoint q,Wall side,int id) {
+    const auto r=savedRange(p);const auto f=footprint(p);
+    const auto span=wallRange(side,roomSpecs[id],f);
+    float along=ratio(sideWall(side)?q.y:q.x,span.from,span.to);
+    if (oppositeWall(side)) along=1-along;
+    const bool baseWest=p.x<roomSize/2;
+    const float u=(along+(baseWest?0:1))*.5f;
     p.x=int(std::lround(r.xmin+u*(r.xmax-r.xmin)));
-    if (p.onWall() && leftWall) p.x=std::min(p.x,(r.xmin+r.xmax-1)/2);
+    p.x=baseWest?std::min(p.x,roomSize/2-1):std::max(p.x,roomSize/2);
+    p.y=int(std::lround(r.ymin+ratio(q.z,.88f,2.65f-f.height)*(r.ymax-r.ymin)));
+    p.turns=(side-(baseWest?West:North)+4)%4;
+    p.constrain();
+}
+void setRoomPosition(PlacedItem &p,RoomPoint q,bool leftWall,int id) {
+    if (p.onWall()) {mount(p,q,leftWall?West:North,id);return;}
+    const auto r=savedRange(p);const auto f=footprint(p);
+    const auto &room=roomSpecs[id];
+    const float front=frontLimit(room,f),back=(room.depth-.12f-f.depth)*.5f;
+    const float v=ratio(q.y,front,back);
+    const float dx=halfSpan(room,f,front+v*(back-front));
+    const float u=ratio(q.x,-dx,dx);
+    p.x=int(std::lround(r.xmin+u*(r.xmax-r.xmin)));
     p.y=int(std::lround(r.ymin+v*(r.ymax-r.ymin)));
     p.constrain();
+}
+void rotateItem(PlacedItem &p,int id) {
+    const auto anchor=roomPosition(p,id);
+    p.turns=(p.turns+1)%4;
+    if (!p.onWall()) setRoomPosition(p,anchor,false,id);
 }
 bool canPlace(const RoomDesign &room,int index,int id) {
     const auto &p=room.pieces[index];
     if (furnishings[p.kind].placement=='r') return true;
     auto a=roomPosition(p,id); auto f=footprint(p);
     if (p.onWall()) {
-        const bool left=p.x<360;
+        const auto side=wallSide(p);
+        const bool left=sideWall(side);
         const float along=left?a.y:a.x;
         const float low=along-f.width/2, high=along+f.width/2;
         // Keep artwork on plaster, clear of the window and door casing.
-        if (left && high>-1.79f && low<.75f && a.z<2.49f && a.z+f.height>.94f) return false;
-        if (!left && high>roomSpecs[id].width*.24f-.55f && low<roomSpecs[id].width*.24f+.55f && a.z<2.12f) return false;
+        if ((side==West || side==South) && high>-1.79f && low<.75f && a.z<2.49f && a.z+f.height>.94f) return false;
+        if (side==North && high>roomSpecs[id].width*.24f-.55f && low<roomSpecs[id].width*.24f+.55f && a.z<2.12f) return false;
+        if (side==East && high>-1.1f && low<1.1f && a.z<1.83f && a.z+f.height>1.01f) return false;
         for (int i=0;i<int(room.pieces.size());++i) {
             const auto &other=room.pieces[i];
-            if (i==index || !other.onWall() || (other.x<360)!=left) continue;
+            if (i==index || !other.onWall() || wallSide(other)!=side) continue;
             auto b=roomPosition(other,id); auto g=footprint(other);
             float center=left?b.y:b.x;
             if (high>center-g.width/2 && low<center+g.width/2 &&

@@ -16,7 +16,7 @@ struct Furnishing {
     const char *image;
     char placement;
     Footprint shape;
-    int crop[3][4];
+    int crop[5][4];
 };
 struct RoomSpec {
     const char *name;
@@ -32,6 +32,7 @@ int decorPrice(int kind,int style);
 struct PlacedItem {
     int kind, style, x, y, scale;
     bool flipped;
+    int turns=0; // Clockwise quarter-turns from the saved orientation.
     PlacedItem(int kind, int x, int y, int scale=100, int style=0, bool flipped=false);
     // Coordinates are the bottom center of the piece in the 720-square room.
     int width() const;
@@ -48,6 +49,11 @@ struct RoomDesign {
 };
 // World coordinates are in metres, relative to the room centre.
 struct RoomPoint { float x, y, z; };
+enum Wall { North, East, South, West };
+Wall wallSide(const PlacedItem &item);
+bool oppositeWall(Wall wall);
+void mount(PlacedItem &item,RoomPoint point,Wall side,int roomId);
+void rotateItem(PlacedItem &item,int roomId);
 Footprint footprint(const PlacedItem &item);
 RoomPoint roomPosition(const PlacedItem &item,int roomId=0);
 void setRoomPosition(PlacedItem &item, RoomPoint point, bool leftWall,int roomId=0);

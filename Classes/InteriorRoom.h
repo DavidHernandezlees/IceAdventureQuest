@@ -41,6 +41,7 @@ private:
     bool add(ice::PlacedItem p, bool findSpace=true);
     void previewRoom(int theme,bool furnished);
     void adjust(int delta);
+    void rotateSelected();
     bool save(int approvedCoins=0);
     void confirm(cocos2d::Rect box,const std::string &label);
     void undo();

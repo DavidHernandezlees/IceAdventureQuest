@@ -136,5 +136,6 @@
   "roomFir": "Snowy fir",
   "roomTent": "Canvas play tent",
   "roomCornerView": "First corner",
-  "roomOppositeView": "Other corner"
+  "roomOppositeView": "Other corner",
+  "roomRotate": "Rotate"
 }

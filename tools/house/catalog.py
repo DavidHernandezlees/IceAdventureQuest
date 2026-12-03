@@ -43,10 +43,10 @@ def validate(data):
             raise ValueError("Unknown furniture artwork.")
         if f["art"] == -1:
             if not re.fullmatch(r"[a-f0-9]{32}", f.get("image", "")):
-                raise ValueError("Import all three furniture views.")
+                raise ValueError("Import all five furniture views.")
             crops = f.get("crop", [])
-            if len(crops) != 3:
-                raise ValueError("All three image bounds are required.")
+            if len(crops) not in (3,5):
+                raise ValueError("Supply a complete set of image bounds.")
             for x, y, w, h in crops:
                 if min(x,y)<0 or min(w,h)<1 or x+w>320 or y+h>320:
                     raise ValueError("Image bounds must fit inside 320 × 320.")
@@ -120,7 +120,7 @@ class Catalog:
                 raise ValueError("The catalog changed on disk. Reopen the project before saving.")
             if images:
                 folder = self.project / "Resources" / "interior" / "custom"
-                for view, (payload, _) in zip(("iso", "top", "reverse"), images):
+                for view, (payload, _) in zip(("iso", "top", "reverse", "ne", "sw"), images):
                     atomically_write(folder / f"{entry['image']}-{view}.png", payload)
             payload = (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
             atomically_write(self.path, payload)

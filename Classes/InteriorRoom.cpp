@@ -129,7 +129,7 @@ void InteriorRoom::select(int index) {
     if (page!=Editor || selected!=index) draft=saved();
     page=Editor;
     selected=index;
-    if (!overview && draft.pieces[index].onWall()) opposite[roomId]=false;
+    if (!overview && draft.pieces[index].onWall()) opposite[roomId]=ice::oppositeWall(ice::wallSide(draft.pieces[index]));
     render();
 }
 bool InteriorRoom::add(ice::PlacedItem p,bool findSpace) {
@@ -138,7 +138,6 @@ bool InteriorRoom::add(ice::PlacedItem p,bool findSpace) {
     }
     draft=saved();
     p.constrain();
-    if (!overview && p.onWall()) opposite[roomId]=false;
     selected=int(draft.pieces.size());
     draft.pieces.push_back(p);
     if (findSpace && !ice::canPlace(draft,selected,roomId)) {
@@ -152,6 +151,7 @@ bool InteriorRoom::add(ice::PlacedItem p,bool findSpace) {
         }
         if (!fits) { notice=tr("roomBlocked"); home();return false; }
     }
+    if (!overview && p.onWall()) opposite[roomId]=ice::oppositeWall(ice::wallSide(draft.pieces.back()));
     page=Editor;
     render();
     return true;
@@ -163,14 +163,17 @@ void InteriorRoom::adjust(int delta) {
     if (delta) p.scale+=delta;
     else p.flipped=!p.flipped;
     p.constrain();
-    bool left=before.x<360;
-    if (!delta && p.onWall()) {
-        left=!left;
-        std::swap(position.x,position.y);
-        position.x=-position.x;position.y=-position.y;
-    }
-    ice::setRoomPosition(p,position,left,roomId);
+    if (p.onWall()) ice::mount(p,position,ice::wallSide(before),roomId);
+    else ice::setRoomPosition(p,position,false,roomId);
     if (!ice::canPlace(draft,selected,roomId)) { p=before;notice=tr("roomBlocked"); }
+    else if (!pendingStyle() && !save()) draft=saved();
+    render();
+}
+void InteriorRoom::rotateSelected() {
+    auto &p=draft.pieces[selected];
+    ice::rotateItem(p,roomId);
+    if (p.onWall() && !overview) opposite[roomId]=ice::oppositeWall(ice::wallSide(p));
+    if (!ice::canPlace(draft,selected,roomId)) notice=tr("roomBlocked");
     else if (!pendingStyle() && !save()) draft=saved();
     render();
 }
@@ -263,7 +266,7 @@ void InteriorRoom::render() {
     targets.push_back({reset,[this]{camera()={};updateCamera();},-1});
     button({187,1120,66,55},"+",false,[this]{cameraMove({360,820},{360,820},camera().zoom*1.25f);});
     updateCamera();
-    if (!overview && !(page==Editor && selected>=0 && draft.pieces[selected].onWall()))
+    if (!overview)
         button({262,1120,198,55},tr(opposite[roomId]?"roomCornerView":"roomOppositeView"),true,[this]{
             opposite[roomId]=!opposite[roomId];render();
         });
@@ -343,22 +346,23 @@ void InteriorRoom::showEditor() {
     button({15,380,155,63},tr(pending?"roomCancel":"roomCatalog"),false,[this]{home();});
     if (!pending && pieces.size()>1)
         button({550,380,155,63},tr("roomNext"),false,[this]{select((selected+1)%pieces.size());});
-    button({15,298,76,66},"−",false,[this]{adjust(-10);});
-    caption(this,std::to_string(p.scale)+"%",24,138,330,86,ink);
-    button({186,298,76,66},"+",false,[this]{adjust(10);});
-    button({273,298,130,66},tr("roomFlip"),p.flipped,[this]{adjust(0);});
+    button({12,298,55,66},"−",false,[this]{adjust(-10);});
+    caption(this,std::to_string(p.scale)+"%",23,107,330,68,ink);
+    button({147,298,55,66},"+",false,[this]{adjust(10);});
+    button({210,298,88,66},tr("roomFlip"),p.flipped,[this]{adjust(0);});
+    button({305,298,154,66},tr("roomRotate")+" "+std::to_string(p.turns*90)+"°",false,[this]{rotateSelected();});
     if (!pending) {
-        button({416,298,132,66},tr("roomCopy"),false,[this] {
+        button({468,298,100,66},tr("roomCopy"),false,[this] {
             auto copy=draft.pieces[selected];
             copy.x+=copy.x>360?-78:78;
             copy.y-=30;
             add(copy);
         });
-        button({562,298,143,66},tr("roomStore"),false,[this]{
+        button({575,298,133,66},tr("roomStore"),false,[this]{
             draft.pieces.erase(draft.pieces.begin()+selected);
             save();home();
         });
-    } else caption(this,tr("roomPreview"),25,554,329,285,muted);
+    } else caption(this,tr("roomPreview"),24,585,329,230,muted);
     for (int i=0;i<ice::decorStyles;++i) {
         const float x=17+232*i;
         const Rect box(x,105,221,177);
@@ -522,10 +526,10 @@ void InteriorRoom::move(Vec2 point) {
     }
     auto &p=draft.pieces[grabbed];
     const auto anchor=fromCatalog?local:origin+local-scenePoint(start);
-    bool wasLeft=p.x<360;
+    const auto previousWall=ice::wallSide(p);
     interior::positionAt(p,anchor,view(),roomId);
     auto &node=pieces[grabbed];
-    if (p.onWall() && wasLeft!=(p.x<360)) {
+    if (p.onWall() && previousWall!=ice::wallSide(p)) {
         node->removeFromParent();
         node=interior::piece(scene,p,view(),roomId,true);
     }

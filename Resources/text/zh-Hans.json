@@ -159,5 +159,6 @@
   "roomFir": "覆雪冷杉",
   "roomTent": "帆布游戏帐篷",
   "roomCornerView": "起始视角",
-  "roomOppositeView": "对角视角"
+  "roomOppositeView": "对角视角",
+  "roomRotate": "旋转"
 }

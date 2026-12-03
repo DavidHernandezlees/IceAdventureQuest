@@ -148,7 +148,7 @@ bool Rewards::purchase(int product, const std::string &receipt, int quantity) {
 std::string Rewards::encode(unsigned revision) const {
     rapidjson::StringBuffer buf;
     rapidjson::Writer<rapidjson::StringBuffer> w(buf);
-    w.StartArray(); w.Int(7); w.Uint(revision);
+    w.StartArray(); w.Int(8); w.Uint(revision);
     for (int n : {gold,day,streak}) w.Int(n);
     w.Int64(videoTime);
     for (int n : boosters) w.Int(n);
@@ -165,7 +165,7 @@ std::string Rewards::encode(unsigned revision) const {
         for (const auto &p : design.pieces) {
             w.StartArray();
             for (int n : {p.kind, p.style, p.x, p.y, p.scale}) w.Int(n);
-            w.Bool(p.flipped);
+            w.Bool(p.flipped); w.Int(p.turns);
             w.EndArray();
         }
         w.EndArray();
@@ -180,7 +180,7 @@ bool Rewards::decode(const std::string &json, unsigned &revision) {
     rapidjson::Document d;
     d.Parse(json.c_str());
     if (!d.IsArray() || d.Size()<22 || d.Size()>26 || !d[0u].IsInt() ||
-        (d[0u].GetInt()!=static_cast<int>(d.Size()-21) && !((d[0u].GetInt()==6 || d[0u].GetInt()==7) && d.Size()==26)) ||
+        (d[0u].GetInt()!=static_cast<int>(d.Size()-21) && !((d[0u].GetInt()>=6 && d[0u].GetInt()<=8) && d.Size()==26)) ||
         !d[1].IsUint() || !d[5].IsInt64() || d[5].GetInt64()<0 || !d[21].IsArray()) return false;
     for (unsigned i = 2; i <= 20; ++i)
         if (i != 5 && (!d[i].IsInt() || d[i].GetInt() < (i == 3 ? -1 : 0))) return false;
@@ -208,8 +208,8 @@ bool Rewards::decode(const std::string &json, unsigned &revision) {
     if (d.Size()>=25) {
         const auto &masks = d[23];
         if (!masks.IsArray()) return false;
-        const unsigned slots=d[0u].GetInt()==7?masks.Size():d[0u].GetInt()==6?24:16;
-        if (d[0u].GetInt()==7 && (slots<24 || slots>decorSlots)) return false;
+        const unsigned slots=d[0u].GetInt()>=7?masks.Size():d[0u].GetInt()==6?24:16;
+        if (d[0u].GetInt()>=7 && (slots<24 || slots>decorSlots)) return false;
         if (masks.Size()!=slots) return false;
         for (unsigned slot=0; slot<slots; ++slot) {
             const auto &m = masks[slot];
@@ -223,11 +223,16 @@ bool Rewards::decode(const std::string &json, unsigned &revision) {
             room.theme=layout[0u].GetInt();
             for (unsigned i=1; i<layout.Size(); ++i) {
                 const auto &p=layout[i];
-                if (!p.IsArray() || p.Size()!=6 || !p[5].IsBool()) return false;
+                const bool hasRotation=d[0u].GetInt()>=8;
+                if (!p.IsArray() || p.Size()!=(hasRotation?7u:6u) || !p[5].IsBool()) return false;
+                if (hasRotation && (!p[6].IsInt() || p[6].GetInt()<0 || p[6].GetInt()>3)) return false;
                 for (unsigned j=0; j<5; ++j) if (!p[j].IsInt()) return false;
                 if (p[0u].GetInt()<0 || unsigned(p[0u].GetInt())>=slots) return false;
                 room.pieces.emplace_back(p[0u].GetInt(),p[2].GetInt(),p[3].GetInt(),
                                          p[4].GetInt(),p[1].GetInt(),p[5].GetBool());
+                auto &piece=room.pieces.back();
+                if (hasRotation) piece.turns=p[6].GetInt();
+                else if (piece.onWall()) piece.flipped=false; // Legacy wall facing was encoded by x.
             }
             return r.applyRoom(room,1,0,index);
         };
