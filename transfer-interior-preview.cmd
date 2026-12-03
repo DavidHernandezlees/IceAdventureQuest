@@ -13,7 +13,7 @@ if exist "%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe" set "ADB=%LOCALAPPD
 "%ADB%" shell am force-stop %OLD% || exit /b 1
 "%ADB%" shell am force-stop %NEW% || exit /b 1
 for %%F in (shared_prefs/Cocos2dxPrefsFile.xml files/quest-wallet-0.json files/quest-wallet-1.json) do (
-    "%ADB%" shell run-as %NEW% test -e %%F && (echo The new preview already has a save. Your files have been kept. & exit /b 1)
+    "%ADB%" shell "run-as %NEW% sh -c 'test -e %%F'" && (echo The new preview already has a save. Your files have been kept. & exit /b 1)
 )
 set "TMPDIR=%TEMP%\IceQuest-%RANDOM%-%RANDOM%"
 mkdir "%TMPDIR%" || exit /b 1
@@ -32,7 +32,7 @@ rmdir "%TMPDIR%"
 echo Saved rooms, level progress and wallet copied. You can now open Winter Village.
 exit /b 0
 :stage
-"%ADB%" shell run-as %OLD% test -f %1 || exit /b 0
+"%ADB%" shell "run-as %OLD% sh -c 'test -f %1'" || exit /b 0
 "%ADB%" exec-out run-as %OLD% cat %1 > "%TMPDIR%\save.tmp" || exit /b 1
 "%ADB%" shell -T "run-as %NEW% sh -c 'cat > %1.incoming'" < "%TMPDIR%\save.tmp" || exit /b 1
 "%ADB%" exec-out run-as %NEW% cat %1.incoming > "%TMPDIR%\verify.tmp" || exit /b 1
