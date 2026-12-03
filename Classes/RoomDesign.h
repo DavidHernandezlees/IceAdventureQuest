@@ -20,7 +20,8 @@ struct Furnishing {
 };
 enum Wall { North, East, South, West };
 struct FloorBand { float y0,y1,left0,right0,left1,right1; };
-struct Door { Wall wall; float at; };
+struct WallOpening { Wall wall; float at; };
+struct Door { Wall wall; float at; bool exterior; };
 struct Span { float low,high; };
 struct PlanPoint {float x,y;};
 struct HallSpec {const PlanPoint *path;int count;float width;int start,end;};
@@ -33,6 +34,8 @@ struct RoomSpec {
     int bandCount;
     const Door *doors;
     int doorCount;
+    const WallOpening *windows;
+    int windowCount;
 };
 #include "HouseCatalog.inc"
 constexpr int decorSlots=sizeof(furnishings)/sizeof(*furnishings);
@@ -59,7 +62,7 @@ struct RoomDesign {
 };
 // World coordinates are in metres, relative to the room centre.
 struct RoomPoint { float x, y, z; };
-bool wallFixture(const RoomSpec &room,Wall wall,float &center);
+bool pegRail(const RoomSpec &room,Wall wall,float &center);
 Span wallSpan(const RoomSpec &room,Wall wall);
 Span floorSpan(const RoomSpec &room,float lowY,float highY);
 bool insideFloor(const RoomSpec &room,float x,float y);

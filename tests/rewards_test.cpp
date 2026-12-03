@@ -187,6 +187,7 @@ int main() {
         };
         for(int i=0;i<spec.doorCount;++i) {
             auto d=spec.doors[i];auto point=doorPoint(spec,d);
+            if(d.exterior) continue;
             bool matched=false;
             for(const auto &other:ice::roomSpecs) for(int j=0;j<other.doorCount;++j) {
                 auto candidate=other.doors[j]; auto q=doorPoint(other,candidate);

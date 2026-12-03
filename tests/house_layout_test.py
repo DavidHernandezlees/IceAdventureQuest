@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools/house"))
-from layout import SIDES, geometry, setup_legacy, snap_room, passages, bake, upgrade_catalog, outline
+from layout import SIDES, geometry, setup_legacy, snap_room, passages, bake, upgrade_catalog, outline, place_openings
 
 class RoomLayoutTests(unittest.TestCase):
     def setUp(self):
@@ -54,6 +54,7 @@ class RoomLayoutTests(unittest.TestCase):
         rooms=data["rooms"]
         plan=geometry(rooms)
         paths=passages(rooms,plan,data["hallways"])
+        place_openings(rooms,plan)
         self.assertEqual(json.loads(json.dumps(plan)),[r["layout"] for r in rooms])
         self.assertEqual(json.loads(json.dumps(paths)),[h["path"] for h in data["hallways"]])
 
@@ -106,6 +107,32 @@ class RoomLayoutTests(unittest.TestCase):
         snapshot=deepcopy(data)
         upgrade_catalog(data)
         self.assertEqual(snapshot,data)
+
+    def test_shared_door_moves_on_both_sides(self):
+        before=geometry(self.rooms)
+        self.rooms[1]["doorShift"]=.75
+        after=geometry(self.rooms)
+        for i,wall in ((0,1),(1,3)):
+            self.assertAlmostEqual(dict(after[i]["doors"])[wall]-dict(before[i]["doors"])[wall],.75)
+        self.rooms[1]["doorShift"]=3.1
+        with self.assertRaises(ValueError): geometry(self.rooms)
+
+    def test_authored_openings_and_conflicts(self):
+        r=self.rooms[0]
+        r["openings"]=[dict(kind="Window",wall="south",at=-1.4),
+                       dict(kind="Exterior door",wall="south",at=1)]
+        bake(self.rooms)
+        self.assertEqual(r["layout"]["windows"],[[2,-1.4]])
+        self.assertEqual(r["layout"]["entrances"],[[2,1]])
+        for change in (dict(at=-1),dict(at=3),dict(wall="east",at=0),
+                       dict(wall="east",at=1.8)):
+            saved=r["openings"][1]
+            r["openings"][1]=dict(saved,**change)
+            with self.assertRaises(ValueError): bake(self.rooms)
+            r["openings"][1]=saved
+        r["openings"]=[]
+        bake(self.rooms)
+        self.assertEqual(r["layout"]["windows"],[])
 
     def test_large_legacy_house(self):
         rooms=[dict(id=i,name=str(i),width=5.5+i*.2,depth=5.5+i*.3,bay=1,side="north") for i in range(10)]

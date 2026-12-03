@@ -111,7 +111,8 @@ int outerWall(Vec2 a,Vec2 b,const ice::RoomSpec &r) {
     if(std::abs(mid.y+r.depth/2)<.0001f) return ice::South;
     return -1;
 }
-enum Fixture { Plain, Window, Pegs, Opening };
+enum Fixture { Window, Pegs, Opening };
+struct WallDetail { Fixture fixture; float center; };
 // Map a section of a stage painting onto the two projected axes of a wall.
 void wallPicture(Node *layer,const Palette &style,Vec2 lowerLeft,Vec2 lowerRight,Vec2 upperLeft,
                  float metresWide,float metresHigh,float sourceHeight,GLubyte opacity) {
@@ -129,7 +130,7 @@ void wallPicture(Node *layer,const Palette &style,Vec2 lowerLeft,Vec2 lowerRight
 }
 
 template<class P> void wallPanel(Node *layer,P p,float begin,float end,const Palette &style,
-                                Fixture fixture,float center,bool scenic) {
+                                const std::vector<WallDetail> &details,bool scenic) {
     const float top=2.82f;
     auto under=DrawNode::create();layer->addChild(under);
     const auto paper=paint(style.paper),panel=paint(style.panel),accent=paint(style.accent);
@@ -170,40 +171,44 @@ template<class P> void wallPanel(Node *layer,P p,float begin,float end,const Pal
         rect(end-.075f,end,.10f,top-.08f,timber);
     }
 
-    if(fixture==Window) {
-        const float l=center-1.05f,r=center+1.05f;
-        rect(l-.12f,r+.12f,.95f,2.43f,timber);
-        rect(l-.045f,r+.045f,1.01f,2.37f,cream);
-        wallPicture(layer,style,p(l,1.08f),p(r,1.08f),p(l,2.30f),2.1f,1.22f,550,255);
-        d=DrawNode::create();layer->addChild(d);
-        rect(center-.035f,center+.035f,1.08f,2.30f,cream);
-        rect(l,r,1.83f,1.89f,cream);
-        rect(l-.16f,r+.16f,.92f,1.04f,timber);
-        return;
-    }
-    if(fixture==Opening) {
-        rect(center-.57f,center+.57f,0,2.18f,edge);
-        rect(center-.52f,center+.52f,0,2.12f,cream);
-        rect(center-.46f,center+.46f,0,2.05f,panel);
-        for(float u=center-.32f;u<center+.45f;u+=.20f)
-            line(u,.06f,u,2.f,.65f,shade(panel,.77f));
-        rect(center-.30f,center+.30f,1.24f,1.75f,timber);
-        rect(center-.25f,center+.25f,1.29f,1.70f,accent);
-        fish(center,1.50f,.32f,false,cream);
-        d->drawDot(p(center+.34f,.94f),2.6f,paint(0xffca70));
-        return;
-    }
-    if(fixture==Pegs) {
-        // Drying rail for the resident's scarf, fish satchel and trail map.
-        rect(center-1.08f,center+1.08f,1.66f,1.83f,timber);
-        for(int j=-1;j<=1;++j) {
-            const float u=center+j*.68f;
-            line(u-.13f,1.51f,u,1.77f,1.1f,edge);
-            line(u,1.77f,u+.13f,1.51f,1.1f,edge);
-            rect(u-.16f,u+.16f,j<0?.83f:1.04f,1.52f,j==0?panel:j<0?accent:cream);
-            if(j<0) for(float z=.9f;z<1.47f;z+=.19f) rect(u-.16f,u+.16f,z,z+.065f,cream);
-            if(j==0) fish(u,1.28f,.17f,false,cream);
-            if(j>0) line(u-.12f,1.12f,u+.10f,1.42f,1.f,panel);
+    for(const auto &detail:details) {
+        const auto fixture=detail.fixture;
+        const auto center=detail.center;
+        if(fixture==Window) {
+            const float l=center-1.05f,r=center+1.05f;
+            rect(l-.12f,r+.12f,.95f,2.43f,timber);
+            rect(l-.045f,r+.045f,1.01f,2.37f,cream);
+            wallPicture(layer,style,p(l,1.08f),p(r,1.08f),p(l,2.30f),2.1f,1.22f,550,255);
+            d=DrawNode::create();layer->addChild(d);
+            rect(center-.035f,center+.035f,1.08f,2.30f,cream);
+            rect(l,r,1.83f,1.89f,cream);
+            rect(l-.16f,r+.16f,.92f,1.04f,timber);
+            continue;
+        }
+        if(fixture==Opening) {
+            rect(center-.57f,center+.57f,0,2.18f,edge);
+            rect(center-.52f,center+.52f,0,2.12f,cream);
+            rect(center-.46f,center+.46f,0,2.05f,panel);
+            for(float u=center-.32f;u<center+.45f;u+=.20f)
+                line(u,.06f,u,2.f,.65f,shade(panel,.77f));
+            rect(center-.30f,center+.30f,1.24f,1.75f,timber);
+            rect(center-.25f,center+.25f,1.29f,1.70f,accent);
+            fish(center,1.50f,.32f,false,cream);
+            d->drawDot(p(center+.34f,.94f),2.6f,paint(0xffca70));
+            continue;
+        }
+        if(fixture==Pegs) {
+            // Drying rail for the resident's scarf, fish satchel and trail map.
+            rect(center-1.08f,center+1.08f,1.66f,1.83f,timber);
+            for(int j=-1;j<=1;++j) {
+                const float u=center+j*.68f;
+                line(u-.13f,1.51f,u,1.77f,1.1f,edge);
+                line(u,1.77f,u+.13f,1.51f,1.1f,edge);
+                rect(u-.16f,u+.16f,j<0?.83f:1.04f,1.52f,j==0?panel:j<0?accent:cream);
+                if(j<0) for(float z=.9f;z<1.47f;z+=.19f) rect(u-.16f,u+.16f,z,z+.065f,cream);
+                if(j==0) fish(u,1.28f,.17f,false,cream);
+                if(j>0) line(u-.12f,1.12f,u+.10f,1.42f,1.f,panel);
+            }
         }
     }
 }
@@ -306,22 +311,14 @@ void shell(Node *parent,int theme,Rect frame,int id,View view) {
         float start=vertical?a.y:a.x;
         const bool scenic=side==ice::North || side==ice::South;
         auto layer=Node::create();d->addChild(layer);
-        std::vector<float> doors;
+        std::vector<WallDetail> details;
         for(int n=0;n<r.doorCount;++n)
-            if(r.doors[n].wall==side) doors.push_back(r.doors[n].at-start);
-        if(doors.empty()) {
-            Fixture fixture=Plain;
-            float center=0;
-            if(side>=0 && ice::wallFixture(r,ice::Wall(side),center))
-                fixture=side==ice::East?Pegs:Window;
-            wallPanel(layer,wall,0,length,pal,fixture,center-start,scenic);
-        } else {
-            std::sort(doors.begin(),doors.end());
-            for(size_t i=0;i<doors.size();++i) {
-                float lo=i?(doors[i-1]+doors[i])/2:0,hi=i+1<doors.size()?(doors[i]+doors[i+1])/2:length;
-                wallPanel(layer,wall,lo,hi,pal,Opening,doors[i],scenic);
-            }
-        }
+            if(r.doors[n].wall==side) details.push_back({Opening,r.doors[n].at-start});
+        for(int n=0;n<r.windowCount;++n)
+            if(r.windows[n].wall==side) details.push_back({Window,r.windows[n].at-start});
+        float center=0;
+        if(side>=0 && ice::pegRail(r,ice::Wall(side),center)) details.push_back({Pegs,center-start});
+        wallPanel(layer,wall,0,length,pal,details,scenic);
     }
 }
 void floorPlan(Node *parent,int id,int theme) {
@@ -340,8 +337,9 @@ void floorPlan(Node *parent,int id,int theme) {
         if(side<0) continue;
         bool vertical=side==ice::East || side==ice::West;
         auto along=[&](float u){return vertical?Vec2(a.x,u):Vec2(u,a.y);};
-        float center=0;
-        if(side!=ice::East && ice::wallFixture(r,ice::Wall(side),center)) {
+        for(int n=0;n<r.windowCount;++n) {
+            if(r.windows[n].wall!=side) continue;
+            const float center=r.windows[n].at;
             line(along(center-1.05f),along(center+1.05f),2.8f,paint(0x69abb8));
             line(along(center-1.05f),along(center+1.05f),1.2f,paint(0xd1f6ed));
         }
@@ -350,8 +348,8 @@ void floorPlan(Node *parent,int id,int theme) {
             if(door.wall!=side) continue;
             Vec2 hinge=along(door.at-.51f),closed=along(door.at+.51f);
             line(hinge,closed,3.9f,cream);
-            if(side==ice::South || side==ice::West) continue;
-            Vec2 inward=side==ice::North?Vec2(0,-1.02f):Vec2(-1.02f,0);
+            if(!door.exterior && (side==ice::South || side==ice::West)) continue;
+            Vec2 inward=vertical?Vec2(side==ice::East?-1.02f:1.02f,0):Vec2(0,side==ice::North?-1.02f:1.02f);
             line(hinge,hinge+inward,1.35f,timber);
             Vec2 last=closed;
             for(int k=1;k<=12;++k) {

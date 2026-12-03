@@ -63,6 +63,9 @@ def setup_legacy(rooms):
             r.update(attach=parent,edge="north",offset=0)
 
 def upgrade_catalog(data):
+    if data["version"] == 5:
+        data["version"] = 6
+        return
     if data["version"] not in (1, 2, 3, 4):
         return
     rooms = data["rooms"]
@@ -78,7 +81,7 @@ def upgrade_catalog(data):
             hall[end + "Shift"] = round(hall[end + "Shift"] + (low + high) / 2, 5)
     for room in rooms:
         room["shape"] = "Rectangle"
-    data["version"] = 5
+    data["version"] = 6
 
 def geometry(rooms):
     """Resolve attachments, then reject overlap and narrow or obstructed doors."""
@@ -135,7 +138,10 @@ def geometry(rooms):
         lo,hi=max(a,c+delta),min(b,d+delta)
         if hi-lo<DOOR_WIDTH+.24:
             raise ValueError("The rooms need at least 1.26 m of shared straight wall for a doorway.")
-        mid=(lo+hi)/2
+        shift = r.get("doorShift", 0)
+        clearance = (hi - lo - DOOR_WIDTH - .24) / 2
+        check_range(shift, -clearance, clearance, "Shared door shift")
+        mid=(lo+hi)/2 + shift
         for k,wall,at in ((i,opposite,mid-delta),(p,side,mid)):
             if any(v[0]==SIDES.index(wall) and abs(v[1]-at)<DOOR_WIDTH+.12 for v in plan[k]["doors"]):
                 raise ValueError("Two doorways overlap. Slide one of the adjoining rooms.")
@@ -279,9 +285,55 @@ def snap_room(rooms, index, x, y, plan):
     return best[1:] if best else None
 
 
+def default_openings(room, layout):
+    windows = []
+    for side in ("south", "west"):
+        if any(wall == SIDES.index(side) for wall, at in layout["doors"]):
+            continue
+        low, high = wall_span(room, layout["bands"], side)
+        if high - low >= 2.55:
+            at = max(low + 1.25, min(high - 1.25, -.52))
+            windows.append(dict(kind="Window", wall=side, at=round(at, 5)))
+    return windows
+
+
+def place_openings(rooms, plan):
+    for room, layout in zip(rooms, plan):
+        occupied = [(side, at, .57) for side, at in layout["doors"]]
+        layout["windows"], layout["entrances"] = [], []
+        items = room.get("openings")
+        if items is None:
+            items = default_openings(room, layout)
+        for item in items:
+            kind, wall, at = item["kind"], item["wall"], item["at"]
+            if kind not in ("Window", "Exterior door") or wall not in SIDES:
+                raise ValueError("Choose an opening type and wall.")
+            side = SIDES.index(wall)
+            half = 1.21 if kind == "Window" else .57
+            low, high = wall_span(room, layout["bands"], wall)
+            check_range(at, low + half + .035, high - half - .035, f"{kind} center on {wall} wall")
+            if any(other == side and abs(at - middle) < half + radius + .04
+                   for other, middle, radius in occupied):
+                raise ValueError(f"{kind} on the {wall} wall overlaps another window or door.")
+            if kind == "Exterior door":
+                # The far side of an exterior door must open onto outdoor space.
+                x, y = layout["center"]
+                nx, ny = NORMALS[side]
+                px = x + (nx * room["width"]/2 if nx else at)
+                py = y + (ny * room["depth"]/2 if ny else at)
+                x1, x2 = sorted((px, px + nx * .12))
+                y1, y2 = sorted((py, py + ny * .12))
+                area = (x1 - abs(ny)*half, y1 - abs(nx)*half, x2 + abs(ny)*half, y2 + abs(nx)*half)
+                if any(other is not layout and crosses_floor(area, other) for other in plan):
+                    raise ValueError("This door faces another room. Use a shared door or another wall.")
+            occupied.append((side, at, half))
+            layout["windows" if kind == "Window" else "entrances"].append([side, at])
+
+
 def bake(rooms, halls=()):
     plan=geometry(rooms)
     paths=passages(rooms,plan,halls)
+    place_openings(rooms,plan)
     for hall,path in zip(halls,paths):
         hall["path"]=path
     for room,layout in zip(rooms,plan):

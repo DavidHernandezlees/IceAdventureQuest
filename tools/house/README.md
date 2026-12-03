@@ -4,6 +4,10 @@ Playhouse Studio is the offline desktop content editor for Ice Adventure Quest m
 
 ## Open the editor on Windows
 
+The Windows x64 portable ZIP includes Python 3.10 and Tcl/Tk. Extract it, run `edit-house.cmd`, and select the game source folder containing `content/house.json`.
+
+To use the source launcher with your own interpreter instead, follow these steps.
+
 1. Open a checkout of the game source.
 2. Install Python 3 with its Tcl/Tk component if it is missing.
 3. Double-click `edit-house.cmd` in the project root. On macOS or Linux, run `python3 tools/house/editor.py` with Tk installed.
@@ -15,6 +19,12 @@ Select **Rooms → Add new…**, then choose a winter wallpaper and set the widt
 **Free position** uses the exact center X and Y in metres. X increases toward the right, Y toward the top. Negative coordinates, detached rooms, deliberate overlaps and multiple independent buildings are supported. Drag the selected room anywhere on the plan or type its coordinates. Select a covered room from the list. In the game's **House plan**, **Next room** brings each room to the front, including rooms hidden behind another.
 
 **Attach to wall** connects to a chosen neighbor. Select the neighbor, its wall and the slide distance. Alternatively drag until the green outline previews a valid doorway. Moving a parent carries its attached rooms along. Switching to **Free position** keeps the current center. **Save to project** commits each change to the game catalog.
+
+## Place windows and doors
+
+Select a room and open **Windows and doors…**. Choose **Window** or **Exterior door**. Click near a wall on the room diagram, or enter a wall and an offset from its center in metres. Positive offsets go east on north and south walls and north on east and west walls. Click **Add** to create an opening. To move or remove one, first select its row. Click **Done**, then **Save to project**. Several openings can share a wall when their frames fit.
+
+For two attached rooms, select the child room and set **Shared door shift (m)**. Zero centers the door on the shared section. Both sides move together. For a hallway, select **Hallways** and edit its **From wall**, **To wall**, and corresponding offsets. The diagrams show windows in blue and connecting doors in brown or cream. Exterior doors need clear space outdoors. The game shows the saved positions in both corner views and on the house plan, and keeps wall decorations clear of the windows and doors.
 
 ## Add a hallway
 

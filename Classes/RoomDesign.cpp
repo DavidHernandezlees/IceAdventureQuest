@@ -176,12 +176,13 @@ Span wallSpan(const RoomSpec &r,Wall side) {
     }
     return result;
 }
-bool wallFixture(const RoomSpec &r,Wall wall,float &center) {
-    if(wall==North) return false;
+bool pegRail(const RoomSpec &r,Wall wall,float &center) {
+    if(wall!=East) return false;
+    for(int i=0;i<r.windowCount;++i) if(r.windows[i].wall==wall) return false;
     for(int i=0;i<r.doorCount;++i) if(r.doors[i].wall==wall) return false;
     auto span=wallSpan(r,wall);
     if(span.high-span.low<2.55f) return false;
-    center=std::max(span.low+1.25f,std::min(span.high-1.25f,wall==East?0.f:-.52f));
+    center=std::max(span.low+1.25f,std::min(span.high-1.25f,0.f));
     return true;
 }
 namespace {
@@ -282,9 +283,12 @@ bool canPlace(const RoomDesign &room,int index,int id) {
         const float low=along-f.width/2, high=along+f.width/2;
         // Keep artwork on plaster, clear of the window and door casing.
         float fixture=0;
-        if(wallFixture(spec,side,fixture) && high>fixture-1.16f && low<fixture+1.16f) {
-            if(side==East ? a.z<1.83f && a.z+f.height>1.01f : a.z<2.49f && a.z+f.height>.94f)
-                return false;
+        if(pegRail(spec,side,fixture) && high>fixture-1.16f && low<fixture+1.16f &&
+           a.z<1.83f && a.z+f.height>1.01f) return false;
+        for(int i=0;i<spec.windowCount;++i) {
+            const auto &window=spec.windows[i];
+            if(side==window.wall && high>window.at-1.21f && low<window.at+1.21f &&
+               a.z<2.49f && a.z+f.height>.92f) return false;
         }
         const auto span=wallSpan(spec,side);
         if(low<span.low || high>span.high) return false;

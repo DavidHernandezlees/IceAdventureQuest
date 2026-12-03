@@ -8,7 +8,8 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from catalog import Catalog
-from layout import SIDES, geometry, outline, snap_room, is_free, MIN_SIZE, MAX_SIZE, ROUTES, passages
+from openings import edit_openings
+from layout import place_openings, SIDES, geometry, outline, snap_room, is_free, MIN_SIZE, MAX_SIZE, ROUTES, passages
 
 VIEWS = ("iso", "top", "reverse", "ne", "sw")
 FINISHES = ("Snow Harbor", "Aurora Watch", "Sunset Trail", "Frozen River", "Snowy Pines")
@@ -160,8 +161,10 @@ class Studio:
             row("Connect to", "neighbor", neighbor, list(self.neighbors))
             row("Wall of neighbor", "edge", e["edge"], SIDES)
             row("Slide along wall (m)", "offset", e["offset"])
+            row("Shared door shift (m)", "doorShift", e.get("doorShift",0))
             self.update_fields()
             row("Default finish", "theme", FINISHES[e["theme"]], FINISHES)
+            ttk.Button(self.form,text="Windows and doors…",command=self.openings).grid(row=self.line,columnspan=2,sticky="w",pady=5)
         elif self.section=="hallways":
             rooms=self.store.data["rooms"]
             self.neighbors={f"{r['id']+1}. {self.words.get(r['name'],r['name'])}":r["id"] for r in rooms}
@@ -193,7 +196,7 @@ class Studio:
 
     def update_fields(self):
         free = self.vars["mode"].get()=="Free position"
-        for key in ("x","y","neighbor","edge","offset"):
+        for key in ("x","y","neighbor","edge","offset","doorShift"):
             enabled = free if key in ("x","y") else not free
             state = ("readonly" if key in ("neighbor","edge") else "normal") if enabled else "disabled"
             self.fields[key].configure(state=state)
@@ -211,6 +214,22 @@ class Studio:
             self.update_fields()
         self.status.set("Unsaved changes")
         self.draw()
+
+    def openings(self):
+        try:
+            current = self.values()
+            index = current["id"]
+            rooms = self.store.data["rooms"][:]
+            rooms[index:index+1] = [current]
+            plan = geometry(rooms)
+            passages(rooms, plan, self.store.data["hallways"])
+            items = edit_openings(self.root, rooms, plan, index)
+        except (ValueError, KeyError) as exc:
+            messagebox.showerror("Windows and doors",str(exc),parent=self.root)
+            return
+        if items is not None:
+            self.entry["openings"] = items
+            self.change()
 
     def import_art(self):
         try:
@@ -239,6 +258,7 @@ class Studio:
                 e.update(x=float(v["x"]),y=float(v["y"]))
             else:
                 e["offset"]=float(v["offset"])
+                e["doorShift"]=float(v["doorShift"])
         elif self.section=="hallways":
             for key in ("start","end"):
                 e[key]=self.neighbors[v[key]]
@@ -331,6 +351,7 @@ class Studio:
             staged[index]=proposed
             try:
                 paths=passages(staged,new_plan,self.store.data["hallways"])
+                place_openings(staged,new_plan)
             except ValueError as error:
                 self.status.set(str(error))
                 return None
@@ -402,6 +423,7 @@ class Studio:
                 error_text=""
                 try:
                     paths=passages(rooms,plan,halls)
+                    place_openings(rooms,plan)
                 except ValueError as error:
                     error_text=str(error)
                     paths=[]
@@ -439,13 +461,15 @@ class Studio:
                     c.create_text(w/2,h-12,width=w-16,text=error_text,fill="#8d3527",anchor="s")
                 for r,g in zip(rooms,plan):
                     x,y = g["center"]
-                    for side,at in g["doors"]:
+                    markers = [(wall,at,.51,"#fff3cf") for wall,at in g["doors"]+g.get("entrances",[])]
+                    markers += [(wall,at,1.05,"#146a88") for wall,at in g.get("windows",[])]
+                    for side,at,half,color in markers:
                         vertical = side in (1,3)
                         dx = (r["width"]/2 if side==1 else -r["width"]/2) if vertical else at
                         dy = at if vertical else (r["depth"]/2 if side==0 else -r["depth"]/2)
                         ax,ay = project(x+dx,y+dy)
-                        hx,hy = (0,.51*k) if vertical else (.51*k,0)
-                        c.create_line(ax-hx,ay-hy,ax+hx,ay+hy,fill="#fff3cf",width=5)
+                        hx,hy = (0,half*k) if vertical else (half*k,0)
+                        c.create_line(ax-hx,ay-hy,ax+hx,ay+hy,fill=color,width=5)
             else:
                 art = current["art"]
                 if art<0 and self.images:

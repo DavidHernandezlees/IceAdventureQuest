@@ -12,7 +12,7 @@ from layout import bake, upgrade_catalog
 
 
 def validate(data):
-    if data.get("version") != 5:
+    if data.get("version") != 6:
         raise ValueError("Unsupported house catalog version.")
     for collection, minimum in (("rooms", 4), ("furniture", 24)):
         rows = data[collection]
