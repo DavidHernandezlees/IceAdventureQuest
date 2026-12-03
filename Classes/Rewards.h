@@ -30,7 +30,7 @@ struct Rewards {
     std::array<int, decorSlots> decorOwned;
     // Room zero keeps the original wallet layout. The other three rooms
     // share its collection of purchased furniture styles.
-    RoomDesign design = chalet();
+    RoomDesign design = villageLounge();
     std::array<RoomDesign,3> otherRooms{{furnished(1),furnished(3),furnished(2)}};
     const RoomDesign &room(int index) const { return index == 0 ? design : otherRooms.at(index-1); }
     bool ownsDecor(int slot, int style) const;

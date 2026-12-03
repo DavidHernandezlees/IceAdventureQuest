@@ -11,7 +11,11 @@ const Furnishing furnishings[decorSlots] = {
     {"roomWardrobe",247,324,120,210}, {"roomDresser",228,196,85,150},
     {"roomTable",226,146,70,125}, {"roomDesk",264,194,90,155},
     {"roomStool",138,116,45,80}, {"roomPlant",128,206,45,80},
-    {"roomClock",116,116,45,80}, {"roomMirror",158,180,65,115}
+    {"roomClock",116,116,45,80}, {"roomMirror",158,180,65,115},
+    {"roomSled",260,154,85,160}, {"roomCrystal",139,246,75,140},
+    {"roomPlush",145,176,55,100}, {"roomGift",184,146,70,130},
+    {"roomSkis",174,279,80,150}, {"roomCocoa",207,192,95,170},
+    {"roomFir",178,249,85,145}, {"roomIgloo",254,194,135,230}
 };
 const int decorUnlocks[decorStyles]={1,1,5};
 int decorPrice(int kind,int style) {
@@ -49,6 +53,16 @@ RoomDesign chalet() {
     RoomDesign d;
     d.pieces={{Chair,303,150},{Rug,330,56},{Lamp,568,198},{Art,467,468}};
     return d;
+}
+RoomDesign villageLounge() {
+    auto room=chalet();
+    room.pieces.emplace_back(SledBench,360,112);
+    setRoomPosition(room.pieces.back(),{-1.6f,1.91f,0},false);
+    room.pieces.emplace_back(PenguinPlush,360,112);
+    setRoomPosition(room.pieces.back(),{.94f,-1.51f,0},false);
+    room.pieces.emplace_back(SnowFir,360,112);
+    setRoomPosition(room.pieces.back(),{.24f,2.40f,0},false);
+    return room;
 }
 RoomDesign furnished(int theme) {
     RoomDesign d;
@@ -99,7 +113,9 @@ Footprint footprint(const PlacedItem &p) {
         {1.10f,.87f,1.07f},{2.70f,1.72f,.05f},{.66f,.66f,1.80f},{.98f,.085f,.66f},
         {2.08f,.87f,1.07f},{1.70f,2.13f,1.03f},{1.57f,.66f,1.52f},{1.27f,.58f,1.79f},
         {1.41f,.67f,1.99f},{1.32f,.62f,1.26f},{1.35f,.68f,.85f},{1.49f,.73f,1.04f},
-        {.48f,.48f,.54f},{.72f,.72f,1.25f},{.58f,.10f,.58f},{.64f,.09f,1.03f}
+        {.48f,.48f,.54f},{.72f,.72f,1.25f},{.58f,.10f,.58f},{.64f,.09f,1.03f},
+        {2.05f,.88f,.75f},{.64f,.64f,1.50f},{.77f,.57f,1.20f},{1.18f,.79f,1.01f},
+        {1.04f,.55f,1.84f},{1.16f,.69f,1.30f},{.94f,.94f,1.70f},{1.78f,1.78f,1.16f}
     };
     auto f=size[p.kind];
     if (p.flipped && !p.onWall()) std::swap(f.width,f.depth);

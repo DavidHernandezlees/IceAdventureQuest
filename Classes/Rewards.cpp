@@ -148,7 +148,7 @@ bool Rewards::purchase(int product, const std::string &receipt, int quantity) {
 std::string Rewards::encode(unsigned revision) const {
     rapidjson::StringBuffer buf;
     rapidjson::Writer<rapidjson::StringBuffer> w(buf);
-    w.StartArray(); w.Int(5); w.Uint(revision);
+    w.StartArray(); w.Int(6); w.Uint(revision);
     for (int n : {gold,day,streak}) w.Int(n);
     w.Int64(videoTime);
     for (int n : boosters) w.Int(n);
@@ -180,13 +180,14 @@ bool Rewards::decode(const std::string &json, unsigned &revision) {
     rapidjson::Document d;
     d.Parse(json.c_str());
     if (!d.IsArray() || d.Size()<22 || d.Size()>26 || !d[0u].IsInt() ||
-        d[0u].GetInt()!=static_cast<int>(d.Size()-21) ||
+        (d[0u].GetInt()!=static_cast<int>(d.Size()-21) && !(d[0u].GetInt()==6 && d.Size()==26)) ||
         !d[1].IsUint() || !d[5].IsInt64() || d[5].GetInt64()<0 || !d[21].IsArray()) return false;
     for (unsigned i = 2; i <= 20; ++i)
         if (i != 5 && (!d[i].IsInt() || d[i].GetInt() < (i == 3 ? -1 : 0))) return false;
     if (d[4].GetInt()>7 || d[12].GetInt()>4 || d[13].GetInt()<1 || d[13].GetInt()>115 ||
         d[14].GetInt()>=smileGoal(d[13].GetInt()) || d[15].GetInt()>3) return false;
     Rewards r;
+    if (d.Size()<25) r.design=chalet();
     if (d.Size()>=23) {
         if (!d[22].IsInt() || d[22].GetInt()<0 || d[22].GetInt()>std::numeric_limits<int>::max()/20) return false;
         r.starChests=d[22].GetInt();
@@ -206,8 +207,9 @@ bool Rewards::decode(const std::string &json, unsigned &revision) {
     }
     if (d.Size()>=25) {
         const auto &masks = d[23];
-        if (!masks.IsArray() || masks.Size()!=decorSlots) return false;
-        for (unsigned slot=0; slot<decorSlots; ++slot) {
+        const unsigned slots=d[0u].GetInt()>=6?decorSlots:16;
+        if (!masks.IsArray() || masks.Size()!=slots) return false;
+        for (unsigned slot=0; slot<slots; ++slot) {
             const auto &m = masks[slot];
             if (!m.IsUint() || !(m.GetUint() & 1u) || m.GetUint() >= (1u << decorStyles)) return false;
             r.decorOwned[slot]=static_cast<int>(m.GetUint());
@@ -221,6 +223,7 @@ bool Rewards::decode(const std::string &json, unsigned &revision) {
                 const auto &p=layout[i];
                 if (!p.IsArray() || p.Size()!=6 || !p[5].IsBool()) return false;
                 for (unsigned j=0; j<5; ++j) if (!p[j].IsInt()) return false;
+                if (p[0u].GetInt()<0 || unsigned(p[0u].GetInt())>=slots) return false;
                 room.pieces.emplace_back(p[0u].GetInt(),p[2].GetInt(),p[3].GetInt(),
                                          p[4].GetInt(),p[1].GetInt(),p[5].GetBool());
             }

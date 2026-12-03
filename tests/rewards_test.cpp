@@ -1,4 +1,5 @@
 #include "Rewards.h"
+#include "InteriorCamera.h"
 #include "Puzzle.h"
 #include "OriginalLevel.h"
 #include <cassert>
@@ -173,6 +174,33 @@ int main() {
         const auto preset=ice::furnished(theme);
         for (int i=0;i<int(preset.pieces.size());++i) assert(ice::canPlace(preset,i));
     }
+    // The old 16-slot v5 house gains the eight free Pine finishes on load.
+    auto v5=v4;
+    v5[1]='5';v5.pop_back();v5+=",[[1],[2],[3]]]";
+    ice::Rewards village;
+    assert(village.decode(v5,revision) && village.room(0)==lounge);
+    for (int k=ice::SledBench;k<ice::decorSlots;++k) {
+        assert(village.ownsDecor(k,0) && !village.ownsDecor(k,1));
+        ice::RoomDesign testRoom;
+        testRoom.pieces.emplace_back(k,360,112);
+        assert(ice::canPlace(testRoom,0) && village.applyRoom(testRoom,1,0,2));
+        ice::Rewards loaded;
+        assert(loaded.decode(village.encode(29),revision) && loaded.room(2)==testRoom);
+    }
+    const auto starter=ice::villageLounge();
+    for (int i=0;i<int(starter.pieces.size());++i) assert(ice::canPlace(starter,i));
+    // A pinch holds its focal point, panning clamps at edges, and zoom-out centres.
+    interior::Camera camera;
+    camera.focus(220,400,220,400,2);
+    assert(std::abs((220-camera.x)/camera.zoom-220)<.001f);
+    assert(std::abs((400-camera.y)/camera.zoom-400)<.001f);
+    camera.focus(220,400,250,390,2.25f);
+    assert(std::abs((250-camera.x)/camera.zoom-220)<.001f);
+    assert(std::abs((390-camera.y)/camera.zoom-400)<.001f);
+    camera.focus(0,0,-9999,9999,7);
+    assert(camera.zoom==2.5f && camera.x==-1080 && camera.y==0);
+    camera.focus(0,0,0,0,.25f);
+    assert(camera.zoom==.75f && camera.x==90 && camera.y==90);
     std::ifstream source("Resources/level/1.txt");
     std::ostringstream json;json<<source.rdbuf();
     for(int item=0;item<4;++item) {

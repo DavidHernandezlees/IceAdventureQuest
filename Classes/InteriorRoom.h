@@ -1,7 +1,9 @@
 #pragma once
 #include "RoomDesign.h"
+#include "InteriorCamera.h"
 #include "ui/UILayout.h"
 #include <functional>
+namespace cocos2d { class Label; }
 
 class InteriorRoom : public cocos2d::ui::Layout {
 public:
@@ -9,7 +11,7 @@ public:
     static cocos2d::ui::Widget *mapButton(const std::function<void()> &open);
     bool goBack();
 private:
-    enum Page { Catalog, Editor, Rooms };
+    enum Page { Catalog, Editor, Rooms, Inventory };
     struct Target {
         cocos2d::Rect box;
         std::function<void()> tap;
@@ -20,6 +22,13 @@ private:
     void drawPiece(int index);
     void switchView();
     void showCatalog();
+    void catalogTile(int index,cocos2d::Rect bounds,bool full);
+    void showInventory();
+    interior::Camera &camera() {return cameras[overview?4:roomId];}
+    cocos2d::Vec2 scenePoint(cocos2d::Vec2 point) const;
+    void cameraMove(cocos2d::Vec2 oldFocus,cocos2d::Vec2 newFocus,float zoom);
+    void updateCamera();
+    void lift(cocos2d::Touch *touch,bool cancelled);
     void showEditor();
     void showRooms();
     void button(cocos2d::Rect box,const std::string &text,bool active,std::function<void()> action);
@@ -37,7 +46,7 @@ private:
     void end(cocos2d::Vec2 point,bool cancelled);
     bool pendingStyle() const;
 
-    int mapLevel=1, group=0, selected=-1;
+    int mapLevel=1, shelf=0, selected=-1;
     Page page=Catalog;
     bool preset=false;
     int collection=0;
@@ -50,9 +59,14 @@ private:
     std::string notice;
     cocos2d::Node *scene=nullptr;
     std::vector<cocos2d::Node *> pieces;
+    std::array<std::vector<cocos2d::Node *>,4> planPieces;
     std::vector<Target> targets;
 
-    int finger=-1, pressed=-1, grabbed=-1;
+    std::array<interior::Camera,5> cameras;
+    cocos2d::Label *zoomLabel=nullptr;
+    int finger=-1, second=-1, pressed=-1, grabbed=-1;
+    bool gesture=false, panning=false;
+    cocos2d::Vec2 primaryPoint, secondPoint, panPoint;
     bool dragging=false, fromCatalog=false;
     cocos2d::Vec2 start, origin;
 };

@@ -82,7 +82,98 @@ def books(x,y,z,count):
         h=rng.uniform(.24,.38);w=.066
         box(x+n*.082,y,z+h/2,w,.21,h,[accent,ivory,leaf,wood][n%4],.006)
         box(x+n*.082,y-.109,z+h*.72,w*.76,.008,.016,brass,.001)
+def flake(x,y,z,r,m):
+    # Embroidered six-point snowflake laid flat on a textile.
+    for j in range(6):
+        a=j*pi/3; dx,dy=cos(a),sin(a)
+        rod((x,y,z),(x+r*dx,y+r*dy,z),r*.052,m)
+        for sign in (-1,1):
+            b=a+sign*.72
+            rod((x+r*.57*dx,y+r*.57*dy,z),
+                (x+r*.57*dx+r*.27*cos(b),y+r*.57*dy+r*.27*sin(b),z),r*.035,m)
+
+def penguin(x,y,z,scale):
+    def sphere(dx,dy,dz,rx,ry,rz,m):
+        return ball(x+scale*dx,y+scale*dy,z+scale*dz,scale*rx,scale*ry,scale*rz,m)
+    sphere(0,0,.43,.32,.25,.40,metal);sphere(0,-.16,.40,.246,.14,.31,ivory)
+    sphere(0,-.014,.82,.285,.237,.26,metal)
+    for i in (-1,1):
+        sphere(i*.102,-.211,.84,.096,.045,.101,ivory)
+        sphere(i*.102,-.25,.85,.044,.024,.052,metal)
+        sphere(i*.099,-.27,.87,.014,.009,.016,ivory)
+        sphere(i*.15,-.115,.073,.134,.174,.065,beak)
+        wing=sphere(i*.292,0,.46,.085,.12,.24,metal);wing.rotation_euler.y=i*-.26
+    sphere(0,-.258,.742,.084,.083,.047,beak)
+    sphere(0,0,.65,.253,.238,.070,accent)
+    scarf=sphere(.175,-.18,.54,.073,.054,.166,accent);scarf.rotation_euler.y=-.22
+    sphere(0,.006,1.018,.216,.188,.102,fabric);sphere(.05,.027,1.126,.066,.066,.066,ivory)
+
+def crystal(x,y,z,height,radius,m,tilt=0):
+    base=cyl(x,y,z+height*.38,radius*.70,radius,height*.76,m,6)
+    tip=cyl(x,y,z+height*.88,radius,0,height*.24,m,6)
+    if tilt:
+        for part,t in ((base,.38),(tip,.88)):
+            part.location.x+=height*t*sin(tilt);part.rotation_euler.y=tilt
+
+def expedition(k):
+    if k==16: # Sled bench with curved runners, slatted seat and a rolled blanket.
+        for y in (-.37,.37):
+            for a,b in [((-.94,y,.26),(-.79,y,.07)),((-.79,y,.07),(.78,y,.07)),((.78,y,.07),(.98,y,.30))]:
+                rod(a,b,.047,brass)
+            for x in (-.64,.63):rod((x,y,.08),(x,y,.43),.054,wood)
+        for j in range(5):box(0,(j-2)*.16,.45,1.77,.148,.09,wood,.035)
+        box(-.15,0,.52,.88,.76,.07,fabric,.03);flake(-.15,0,.56,.23,ivory)
+        roll=cyl(.55,.02,.61,.13,.13,.69,accent);roll.rotation_euler.x=pi/2
+    elif k==17: # Glacial lantern on a stepped brass plinth.
+        cyl(0,0,.075,.32,.29,.15,wood,8);cyl(0,0,.18,.24,.18,.10,brass,8)
+        for x,y,h,r,t in [(-.14,.02,.71,.105,-.18),(0,.08,1.28,.142,0),(.13,-.07,.83,.112,.22)]:
+            crystal(x,y,.21,h,r,ice if t else jewel,t)
+    elif k==18: penguin(0,0,0,1.0)
+    elif k==19: # Wrapped chest with a brass clasp and two bow loops.
+        box(0,0,.36,1.13,.73,.69,fabric,.09);box(0,0,.71,1.18,.77,.17,accent,.06)
+        for x in (-.38,.38):
+            box(x,0,.78,.095,.79,.065,ivory,.02);box(x,-.375,.36,.095,.045,.68,ivory)
+        box(0,-.405,.62,.17,.05,.19,brass)
+        for sign in (-1,1):
+            o=ball(sign*.125,0,.88,.19,.076,.067,accent);o.rotation_euler.y=-sign*.38
+        ball(0,-.014,.88,.076,.074,.07,ivory)
+    elif k==20: # Alpine ski rack.
+        box(0,0,.08,1.04,.55,.16,wood);box(0,.12,.76,.98,.10,.12,wood)
+        for n,x in enumerate((-.33,-.12,.12,.33)):
+            m=fabric if n<2 else accent
+            ski=box(x,0,.90,.145,.074,1.68,m,.046);ski.rotation_euler.y=(-.08 if n%2 else .08)
+            ball(x+(.06 if n%2==0 else -.06),-.035,1.70,.078,.095,.11,m)
+            box(x,-.057,.76,.12,.085,.19,metal)
+        for x in (-.47,.48):rod((x,-.13,.08),(x,-.13,1.43),.014,brass);ball(x,-.13,1.44,.028,.033,.066,wood)
+    elif k==21: # Cocoa service cart with wheels, thermos and cups.
+        for x in (-.48,.48):
+            for y in (-.25,.25):
+                wh=cyl(x,y,.13,.12,.12,.06,metal);wh.rotation_euler.x=pi/2
+                rod((x,y,.19),(x,y,.95),.028,brass)
+        for z in (.31,.84):box(0,0,z,1.13,.64,.083,wood)
+        box(0,0,.40,.56,.33,.12,fabric);cyl(-.26,.04,1.05,.112,.11,.35,fabric);cyl(-.26,.04,1.25,.11,.094,.07,brass)
+        for x in (.12,.34):
+            cyl(x,-.075,.95,.071,.093,.15,ivory);cyl(x,-.075,1.028,.078,.078,.005,wood)
+    elif k==22: # Snow-tipped evergreen in its carved timber tub.
+        cyl(0,0,.20,.24,.32,.40,wood,12);cyl(0,0,.36,.32,.32,.055,brass,12)
+        for j,(z,r,h) in enumerate(((.68,.47,.65),(1.01,.39,.63),(1.29,.29,.61))):
+            cyl(0,0,z,r,.018,h,leaf,11);cyl(0,0,z+h*.14,r*.73,.012,h*.74,ivory,11)
+            for n in range(4):
+                a=n*pi/2+j*.72;ball(.73*r*cos(a),.73*r*sin(a),z-h*.22,.046,.046,.05,accent)
+    elif k==23: # Open-front reading alcove made from staggered ice blocks.
+        cyl(0,0,.068,.86,.86,.136,ice,32)
+        for j,(r,z) in enumerate(((.77,.23),(.72,.48),(.55,.72),(.33,.91))):
+            for i in range(12):
+                a=2*pi*(i+.5*(j%2))/12
+                if j<3 and sin(a)<-.63:continue
+                part=box(r*cos(a),r*sin(a),z,r*.55,.228,.25,ivory if (i+j)%3 else ice,.044)
+                part.rotation_euler.z=a+pi/2
+        ball(0,0,1.02,.37,.36,.13,ivory)
+        box(0,-.34,.20,.88,.62,.16,fabric,.09);ball(-.22,-.18,.35,.15,.15,.13,accent)
+
 def furniture(k):
+    if k>=16:
+        expedition(k);return
     if k in (0,4):
         w=1.1 if k==0 else 2.08
         legs(w-.25,.63,.23,wood)
@@ -97,11 +188,13 @@ def furniture(k):
         for x in (-w/2+.085,w/2-.085):
             box(x,-.015,.60,.185,.85,.34,fabric,.09)
         o=box(-w*.23,.06,.76,.34,.14,.34,accent,.059);o.rotation_euler=(.17,-.27,.05)
+        if k==4:penguin(w*.28,-.09,.565,.43)
     elif k==1:
         w,d=2.62,1.72
         for scale,z,m in [(1,.015,ivory),(.96,.022,accent),(.91,.029,fabric),(.84,.036,ivory),(.815,.043,fabric)]:
             box(0,0,z,w*scale,d*scale,.009,m,.004)
-        for x in [-.68,-.34,0,.34,.68]:
+        flake(0,0,.055,.39,ivory)
+        for x in [-.85,.85]:
             o=box(x,0,.052,.20,.20,.008,accent,.002);o.rotation_euler.z=pi/4
         for y in (-.45,.45):
             for x in (-.84,-.6,-.36,-.12,.12,.36,.6,.84):
@@ -138,6 +231,7 @@ def furniture(k):
         box(0,0,.47,1.58,2.0,.25,ivory,.10)
         box(0,-.29,.59,1.60,1.38,.16,fabric,.07)
         box(0,-.73,.68,1.61,.28,.05,accent,.024)
+        flake(0,-.23,.681,.39,ivory)
         for x in (-.39,.39):box(x,.65,.64,.70,.40,.15,ivory,.065)
     elif k==6:
         box(0,0,.08,1.52,.66,.16,stone)
@@ -195,14 +289,16 @@ def vase(x,y,z):
         a=1.6*i;end=(x+.075*cos(a),y+.075*sin(a),z+.30+.018*i)
         rod((x,y,z+.16),end,.006,leaf);ball(*end,.048,.042,.046,accent)
 def materials(style):
-    global fabric,wood,accent,ivory,leaf,brass,metal,stone,sky,glass,terracotta,flame
-    fabric=material('Woven upholstery',['426354','62849A','97505A'][style],.83,grain=(75,65,46))
-    wood=material('Oiled joinery',['A57851','ABA299','754A37'][style],.36,grain=(1,25,13))
-    accent=material('Ochre / linen',['D4A65C','E9DDC3','C7965F'][style],.76,grain=(28,32,24))
-    ivory=material('Warm ivory','ECE3CF',.68);leaf=material('Foliage','657A48',.53)
-    brass=material('Brushed brass','C4A16B',.28,.70);metal=material('Charcoal','433D38',.40)
-    stone=material('Limestone','C5B5A2',.78,grain=(7,7,7));sky=material('Sky','9CBFC7')
+    global fabric,wood,accent,ivory,leaf,brass,metal,stone,sky,glass,terracotta,flame,ice,jewel,beak
+    fabric=material('Woven upholstery',['187E8D','3C81CE','C84459'][style],.83,grain=(75,65,46))
+    wood=material('Oiled joinery',['BD7847','94B9CC','97502F'][style],.36,grain=(1,25,13))
+    accent=material('Ochre / linen',['FFB834','87E9EF','FFBF48'][style],.76,grain=(28,32,24))
+    ivory=material('Warm ivory','FFF4D9',.68);leaf=material('Foliage','298B77',.53)
+    brass=material('Brushed brass','C4A16B',.28,.70);metal=material('Charcoal','26364B',.40)
+    stone=material('Limestone','C5B5A2',.78,grain=(7,7,7));sky=material('Sky','78CCF3')
     glass=material('Silvered glass','AAC4C7',.16,.55);terracotta=material('Fired clay','AF7756')
+    ice=material('Glacial ice','9FE7FA',.31);jewel=material('Crystal facets',['27C9E9','69A7FC','FF859C'][style],.23,.20)
+    beak=material('Marigold felt','FFAC37')
     flame=material('Amber','FFB448');flame.node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value=color('FC9B34');flame.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value=.6
 def camera(top,scale,focus):
     s=bpy.context.scene;direction=WORLD_Z if top else EYE
@@ -213,18 +309,18 @@ def sunlight():
     data=bpy.data.lights.new('Winter sun','SUN');data.energy=3.0;data.angle=.19;data.color=(1,.88,.72)
     o=bpy.data.objects.new('Winter sun',data);bpy.context.scene.collection.objects.link(o)
     o.rotation_euler=Vector((.4,.5,-.88)).to_track_quat('-Z','Y').to_euler()
-def render(scene,res,name):
-    scene.render.resolution_x=res;scene.render.resolution_y=res;scene.render.resolution_percentage=100
+def render(scene,res,name,rows=4):
+    scene.render.resolution_x=res;scene.render.resolution_y=res*rows//4;scene.render.resolution_percentage=100
     scene.render.filepath=str(out/(name+'.png'));bpy.ops.render.render(write_still=True)
 def atlas(style,top):
-    scene=reset();materials(style);sunlight();camera(top,4*3.36,(0,0,0))
+    scene=reset();materials(style);sunlight();camera(top,6*3.36,(0,0,0))
     right=Vector((1,0,0)) if top else RIGHT
     up=Vector((0,1,0)) if top else UP
-    for k in range(16):
+    for k in range(24):
         prev=set(scene.objects);furniture(k)
-        offset=right*((k%4-1.5)*3.36)+up*((1.5-k//4)*3.36-(0 if top else .60))
+        offset=right*((k%4-1.5)*3.36)+up*((2.5-k//4)*3.36-(0 if top else .60))
         for o in set(scene.objects)-prev:o.location+=offset
-    render(scene,1280,('top' if top else 'iso')+str(style))
+    render(scene,1280,('top' if top else 'iso')+str(style),6)
 def mountains(x,coords,m):
     mesh=bpy.data.meshes.new('Alpine ridge')
     verts=[(x,y,z) for y,z in coords];mesh.from_pydata(verts,[],[list(range(len(verts)))]);mesh.update()
@@ -232,8 +328,8 @@ def mountains(x,coords,m):
 def shell(theme):
     s=reset();materials([0,1,0,1,2][theme]);sunlight()
     camera(False,9.7,UP*((360-295)*9.7/720))
-    wall=material('Plaster',['B7BCAC','A7B9C0','D4BCA8','C2CDC6','A9B4A9'][theme],.89,grain=(5,5,5))
-    panel=material('Painted wainscot',['819389','718C9B','BC9E87','86A39E','748678'][theme],.56)
+    wall=material('Plaster',['C1E5F5','AFE4F0','F5C5CE','B8EADE','EDD3AE'][theme],.89,grain=(5,5,5))
+    panel=material('Painted wainscot',['398EA2','568DB9','B75475','368D90','A66848'][theme],.56)
     trim=material('Window casings','E6DCC4',.54)
     floorwood=['B58C64','AB9E8E','B8916D','BB9E79','987651'][theme]
     shades=[]
@@ -275,6 +371,23 @@ def shell(theme):
     for y in (-2.99,2.98):box(-2.95,y,H/2,.17,.16,H+.04,trim,.016)
     box(2.99,2.99,H/2,.16,.16,H+.04,trim,.016)
     box(-3.01,0,H,.20,6.18,.15,wood,.018);box(0,3.01,H,6.22,.20,.15,wood,.018)
+    # Snow lingers on the exposed eaves of the cutaway. Ice blocks carry the
+    # foundation, and a string of warm lights follows the village roofline.
+    for n in range(12):
+        t=-2.77+n*.505
+        for x,y in ((t,3.04),(-3.04,t)):
+            ball(x,y,2.89,.36 if y==3.04 else .14,.14 if y==3.04 else .36,.10+(n%3)*.025,ivory)
+        for x,y in ((t,-3.085),(3.085,t)):
+            box(x,y,-.15,.48 if y<0 and x!=3.085 else .09,.48 if x==3.085 else .09,.20,ice,.038)
+    for n in range(18):
+        x=-2.78+n*.317;z=2.62+.085*cos(n*pi/4)
+        if n:
+            rod((x-.317,2.86,2.62+.085*cos((n-1)*pi/4)),(x,2.86,z),.018,leaf)
+        if n%2==0:
+            rod((x,2.86,z),(x,2.86,z-.11),.014,brass)
+            ball(x,2.85,z-.15,.060,.056,.076,[accent,jewel,flame][(n//2)%3])
+    for y in (-1.83,.79):
+        box(-2.82,y,1.73,.08,.18,1.42,panel,.026)
     render(s,800,'shell'+str(theme))
 if __name__=='__main__':
     args=sys.argv[sys.argv.index('--')+2:]

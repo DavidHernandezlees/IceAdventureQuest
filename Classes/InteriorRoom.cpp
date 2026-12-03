@@ -9,18 +9,21 @@ USING_NS_CC;
 namespace {
 using gameUI::tr;
 const char *themes[]={"roomChalet","roomAurora","roomSakura","roomCoast","roomManor"};
-const char *groups[]={"roomLiving","roomBedroom","roomAccent","roomDetails"};
-const int catalog[4][4] = {
-    {ice::Chair,ice::Sofa,ice::Table,ice::Stool},
-    {ice::Bed,ice::Wardrobe,ice::Dresser,ice::Desk},
-    {ice::Fire,ice::Books,ice::Rug,ice::Plant},
-    {ice::Lamp,ice::Art,ice::Clock,ice::Mirror}
+const int catalog[]={
+    ice::Chair,ice::SledBench,ice::PenguinPlush,ice::IglooNook,
+    ice::Bed,ice::CrystalLamp,ice::Sofa,ice::GiftChest,
+    ice::CocoaCart,ice::Table,ice::Stool,ice::Fire,
+    ice::SnowFir,ice::SkiRack,ice::Rug,ice::Books,
+    ice::Wardrobe,ice::Dresser,ice::Desk,ice::Plant,
+    ice::Lamp,ice::Art,ice::Clock,ice::Mirror
 };
+constexpr int shelfSize=8;
+static_assert(sizeof(catalog)/sizeof(catalog[0])==ice::decorSlots,"Catalog is incomplete");
 constexpr float floorY=460;
 const char *roomNames[]={"roomLounge","roomBedroom","roomDining","roomStudy"};
 const char *styleKeys[] = {"roomPine","roomGlacier","roomEmber"};
-const Color4F navy(.055f,.19f,.28f,1), teal(.03f,.43f,.45f,1);
-const Color4F paper(.97f,.97f,.93f,1), seafoam(.82f,.92f,.89f,1), white(1,1,1,1);
+const Color4F navy(.045f,.16f,.32f,1), teal(.025f,.41f,.61f,1);
+const Color4F paper(.94f,.98f,1,1), seafoam(.79f,.91f,.97f,1), white(1,1,1,1);
 const Color3B ink(22,61,72), muted(65,99,105);
 Label *caption(Node *parent, const std::string &s,float size,float x,float y,float maxWidth,
                Color3B color = Color3B::WHITE) {
@@ -94,6 +97,7 @@ void InteriorRoom::home() {
     render();
 }
 bool InteriorRoom::goBack() {
+    if (gesture) {finger=second=-1;gesture=false;return true;}
     if (finger!=-1) {
         end(start,true);
         finger=-1;
@@ -193,16 +197,44 @@ void InteriorRoom::button(Rect box,const std::string &text,bool active,std::func
 void InteriorRoom::drawPiece(int i) {
     pieces.push_back(interior::piece(scene,draft.pieces[i],overview,roomId,i==selected));
 }
+Vec2 InteriorRoom::scenePoint(Vec2 p) const {
+    const auto &c=cameras[overview?4:roomId];
+    return {(p.x-c.x)/c.zoom,(p.y-floorY-c.y)/c.zoom};
+}
+void InteriorRoom::cameraMove(Vec2 from,Vec2 to,float zoom) {
+    camera().focus(from.x,from.y-floorY,to.x,to.y-floorY,zoom);
+    updateCamera();
+}
+void InteriorRoom::updateCamera() {
+    const auto &c=camera();
+    scene->setPosition(c.x,c.y);scene->setScale(c.zoom);
+    if (zoomLabel) zoomLabel->setString(std::to_string(int(std::lround(c.zoom*100)))+"%");
+}
 void InteriorRoom::render() {
-    pieces.clear(); targets.clear(); removeAllChildren();
-    scene=Node::create(); scene->setPositionY(floorY); addChild(scene);
-    auto ground=LayerGradient::create(Color4B(217,229,224,255),Color4B(173,195,194,255),Vec2(0,-1));
-    ground->setContentSize({720,720}); scene->addChild(ground,-2);
+    for (auto &items:planPieces) items.clear();
+    pieces.clear(); targets.clear(); zoomLabel=nullptr;scene=nullptr;removeAllChildren();
+    if (page==Inventory) {showInventory();return;}
+    auto viewport=ui::Layout::create();
+    viewport->setContentSize({720,720});viewport->setPosition({0,floorY});
+    viewport->setClippingType(ui::Layout::ClippingType::SCISSOR);viewport->setClippingEnabled(true);
+    addChild(viewport);
+    const char *landscapes[]={"bg_3.jpg","bg_2.jpg","bg_5.jpg","bg_01.jpg","bg_4.jpg"};
+    auto backdrop=Sprite::create(std::string("images/background/")+landscapes[overview?0:draft.theme]);
+    if (backdrop) {
+        const auto size=backdrop->getContentSize();
+        float scale=std::max(720.f/size.width,720.f/size.height);
+        backdrop->setScale(scale);backdrop->setPosition({360,360+(size.height*scale-720)*.29f});
+        viewport->addChild(backdrop,-2);
+    }
+    auto frost=LayerGradient::create(Color4B(220,244,255,75),Color4B(228,249,255,160),Vec2(0,-1));
+    frost->setContentSize({720,720});viewport->addChild(frost,-1);
+    scene=Node::create();viewport->addChild(scene);updateCamera();
     if (overview) {
         for (int id=0;id<4;++id) {
             const auto &design=id==roomId?draft:market::wallet().room(id);
             interior::floorPlan(scene,id,design.theme);
-            if (id!=roomId) for (const auto &p:design.pieces) interior::piece(scene,p,true,id,false);
+            if (id!=roomId) for (const auto &p:design.pieces)
+                planPieces[id].push_back(interior::piece(scene,p,true,id,false));
         }
     } else {
         ellipse(scene,360,182,265,68,Color4F(.20f,.30f,.29f,.09f));
@@ -233,6 +265,13 @@ void InteriorRoom::render() {
     caption(this,std::to_string(market::wallet().gold),27,635,1230,106,Color3B(255,220,110));
     gameUI::panel(this,0,0,720,floorY,paper,0);
     gameUI::panel(this,0,floorY-5,720,5,Color4F(.88f,.65f,.31f,1),0);
+    button({15,1120,66,55},"−",false,[this]{cameraMove({360,820},{360,820},camera().zoom/1.25f);});
+    const Rect reset(84,1120,100,55);
+    gameUI::panel(this,84,1120,100,55,navy,20);
+    zoomLabel=caption(this,"100%",24,134,1148,91);
+    targets.push_back({reset,[this]{camera()={};updateCamera();},-1});
+    button({187,1120,66,55},"+",false,[this]{cameraMove({360,820},{360,820},camera().zoom*1.25f);});
+    updateCamera();
     if (page==Catalog || (page==Editor && draft==saved()))
         button({474,1127,226,46},tr(overview?"roomCutaway":"roomPlan"),true,[this]{switchView();});
     if (page==Catalog) showCatalog();
@@ -244,25 +283,37 @@ void InteriorRoom::render() {
         notice.clear();
     }
 }
+void InteriorRoom::catalogTile(int index,Rect box,bool full) {
+    int kind=catalog[index];
+    card(this,box,false);
+    interior::thumbnail(this,kind,0,{box.getMinX()+10,box.getMinY()+44,box.size.width-20,box.size.height-55});
+    caption(this,tr(ice::furnishings[kind].name),23,box.getMidX(),box.getMinY()+24,box.size.width-14,ink);
+    targets.push_back({box,[this,kind,index]{
+        shelf=index/shelfSize;
+        ice::PlacedItem p(kind,360,112);
+        if (p.onWall()) {p.x=469;p.y=465;}
+        add(p);
+    },full?-1:kind});
+}
 void InteriorRoom::showCatalog() {
-    caption(this,tr("roomFurniture"),33,155,405,270,ink);
-    caption(this,std::to_string(pieces.size())+" / "+std::to_string(ice::roomCapacity),24,348,405,132,muted);
-    button({449,371,252,69},tr("roomSettings"),true,[this]{collection=0;overview=false;previewRoom(draft.theme,false);});
-    for (int i=0;i<4;++i) {
-        const float x=14+i*175;
-        button({x,286,166,69},tr(groups[i]),i==group,[this,i]{group=i;render();});
-        const int kind=catalog[group][i];
-        const Rect box(x,80,166,189);
-        card(this,box,false);
-        interior::thumbnail(this,kind,0,{x+10,136,146,119});
-        caption(this,tr(ice::furnishings[kind].name),24,x+83,109,153,ink);
-        targets.push_back({box,[this,kind]{
-            ice::PlacedItem p(kind,360,112);
-            if (p.onWall()) {p.x=469;p.y=465;}
-            add(p);
-        },kind});
-    }
-    caption(this,tr(overview?"roomPlanHint":"roomDrag"),25,360,41,686,muted);
+    button({14,381,262,65},tr("roomBrowse"),true,[this]{page=Inventory;render();});
+    caption(this,std::to_string(pieces.size())+" / "+std::to_string(ice::roomCapacity),23,354,414,125,muted);
+    button({447,381,257,65},tr("roomSettings"),true,[this]{collection=0;overview=false;previewRoom(draft.theme,false);});
+    for (int i=0;i<shelfSize;++i)
+        catalogTile(shelf*shelfSize+i,{14.f+(i%4)*175,220.f-(i/4)*150,166,144},false);
+    button({16,7,94,53},"‹",true,[this]{shelf=(shelf+2)%3;render();});
+    caption(this,std::to_string(shelf*shelfSize+1)+"–"+std::to_string((shelf+1)*shelfSize)+" / "+
+            std::to_string(ice::decorSlots),25,360,34,320,ink);
+    button({610,7,94,53},"›",true,[this]{shelf=(shelf+1)%3;render();});
+}
+void InteriorRoom::showInventory() {
+    gameUI::panel(this,0,0,720,1280,paper,0);
+    gameUI::panel(this,0,1170,720,110,navy,0);
+    button({16,1192,94,66},"‹",true,[this]{home();});
+    caption(this,tr("roomBrowse"),34,388,1226,490);
+    for (int i=0;i<ice::decorSlots;++i)
+        catalogTile(i,{14.f+(i%4)*175,972.f-(i/4)*179,166,171},true);
+    caption(this,tr("roomPick"),25,360,40,684,ink);
 }
 void InteriorRoom::showRooms() {
     button({15,371,142,68},tr("roomCancel"),false,[this]{home();});
@@ -358,57 +409,93 @@ void InteriorRoom::listen() {
     auto touches=EventListenerTouchOneByOne::create();
     touches->setSwallowTouches(true);
     touches->onTouchBegan=[this](Touch *t,Event *) {
-        if (finger==-1) {
-            finger=t->getID();
-            begin(convertToNodeSpace(t->getLocation()));
+        auto point=convertToNodeSpace(t->getLocation());
+        if (!gesture && finger<0) {
+            finger=t->getID();primaryPoint=point;begin(point);
+        } else if (!gesture && second<0 && page!=Inventory &&
+                   Rect(0,floorY,720,720).containsPoint(primaryPoint) &&
+                   Rect(0,floorY,720,720).containsPoint(point)) {
+            if (dragging) end(primaryPoint,true);
+            pressed=grabbed=touchedRoom=-1;dragging=panning=false;
+            second=t->getID();secondPoint=point;gesture=true;
         }
         return true;
     };
     touches->onTouchMoved=[this](Touch *t,Event *) {
-        if (t->getID()==finger) move(convertToNodeSpace(t->getLocation()));
+        const int id=t->getID();
+        if (id!=finger && id!=second) return;
+        auto point=convertToNodeSpace(t->getLocation());
+        if (gesture) {
+            if (finger<0 || second<0) return;
+            auto center=(primaryPoint+secondPoint)*.5f;
+            float before=primaryPoint.distance(secondPoint);
+            (id==finger?primaryPoint:secondPoint)=point;
+            if (before>3) cameraMove(center,(primaryPoint+secondPoint)*.5f,
+                camera().zoom*primaryPoint.distance(secondPoint)/before);
+        } else {primaryPoint=point;move(point);}
     };
-    touches->onTouchEnded=[this](Touch *t,Event *) {
-        if (t->getID()!=finger) return;
-        finger=-1;
-        end(convertToNodeSpace(t->getLocation()),false);
-    };
-    touches->onTouchCancelled=[this](Touch *t,Event *) {
-        if (t->getID()!=finger) return;
-        finger=-1;
-        end(start,true);
-    };
+    touches->onTouchEnded=[this](Touch *t,Event *) {lift(t,false);};
+    touches->onTouchCancelled=[this](Touch *t,Event *) {lift(t,true);};
     _eventDispatcher->addEventListenerWithSceneGraphPriority(touches,this);
+    auto wheel=EventListenerMouse::create();
+    wheel->onMouseScroll=[this](EventMouse *event) {
+        if (page==Inventory || finger>=0 || gesture || !event->getScrollY()) return;
+        auto point=convertToNodeSpace({event->getCursorX(),event->getCursorY()});
+        if (!Rect(0,floorY,720,720).containsPoint(point)) return;
+        cameraMove(point,point,camera().zoom*std::pow(1.18f,clampf(-event->getScrollY(),-4,4)));
+        event->stopPropagation();
+    };
+    _eventDispatcher->addEventListenerWithSceneGraphPriority(wheel,this);
+}
+void InteriorRoom::lift(Touch *t,bool cancelled) {
+    int id=t->getID();
+    if (id!=finger && id!=second) return;
+    if (gesture) {
+        if (id==second) second=-1;else finger=-1;
+        if (finger<0 && second<0) gesture=false;
+        return;
+    }
+    finger=-1;
+    end(convertToNodeSpace(t->getLocation()),cancelled);
 }
 void InteriorRoom::begin(Vec2 point) {
-    start=point;
+    start=panPoint=point; panning=false;
     pressed=grabbed=touchedRoom=-1;
     dragging=fromCatalog=false;
     for (int i=0;i<int(targets.size());++i) {
         if (targets[i].box.containsPoint(point)) {pressed=i;return;}
     }
-    if (page==Rooms || point.y<floorY || point.y>1180) return;
-    const Vec2 local=point-Vec2(0,floorY);
+    if (page==Inventory || page==Rooms || point.y<floorY || point.y>1180) return;
+    const Vec2 local=scenePoint(point);
     if (overview) {
         touchedRoom=interior::roomAt(local);
         if (touchedRoom<0) return;
-        if (touchedRoom!=roomId) {roomId=touchedRoom;home();}
+
     }
+    const auto &items=overview && touchedRoom!=roomId?planPieces[touchedRoom]:pieces;
     int best=-1;
-    for (int i=0;i<int(pieces.size());++i) {
-        auto node=pieces[i];
+    for (int i=0;i<int(items.size());++i) {
+        auto node=items[i];
         auto sprite=node->getChildByName("model");
         if (!sprite) continue;
         auto box=sprite->getBoundingBox();
         const float pad=overview?4:5;
         Rect hit(box.origin.x-pad,box.origin.y-pad,box.size.width+2*pad,box.size.height+2*pad);
-        const int z=i==selected?10000:node->getLocalZOrder();
+        const int z=i==selected && (!overview || touchedRoom==roomId)?10000:node->getLocalZOrder();
         if (hit.containsPoint(local-node->getPosition()) && z>=best) {
             best=z;grabbed=i;origin=node->getPosition();
         }
     }
 }
 void InteriorRoom::move(Vec2 point) {
-    Vec2 local=point-Vec2(0,floorY);
+    if (page==Inventory) return;
+    if (panning || (camera().zoom>1.f && pressed<0 && grabbed<0 &&
+        Rect(0,floorY,720,720).containsPoint(start) && point.distance(start)>12)) {
+        panning=true;
+        cameraMove(panPoint,point,camera().zoom);panPoint=point;
+        return;
+    }
+    Vec2 local=scenePoint(point);
     if (!dragging) {
         if (point.distance(start)<12) return;
         if (pressed>=0 && targets[pressed].kind>=0 && point.y>=floorY) {
@@ -419,7 +506,12 @@ void InteriorRoom::move(Vec2 point) {
             if (!add(ice::PlacedItem(kind,360,112),false)) return;
             grabbed=selected;fromCatalog=true;
         } else if (grabbed<0) return;
-        else select(grabbed);
+        else {
+            if (overview && touchedRoom!=roomId) {
+                roomId=touchedRoom;selected=-1;page=Catalog;
+            }
+            select(grabbed);
+        }
         originalPiece=draft.pieces[grabbed];
         dragging=true;
     }
@@ -431,7 +523,7 @@ void InteriorRoom::move(Vec2 point) {
         }
     }
     auto &p=draft.pieces[grabbed];
-    const auto anchor=fromCatalog?local:origin+(point-start);
+    const auto anchor=fromCatalog?local:origin+local-scenePoint(start);
     bool wasLeft=p.x<360;
     interior::positionAt(p,anchor,overview,roomId);
     auto &node=pieces[grabbed];
@@ -445,9 +537,10 @@ void InteriorRoom::move(Vec2 point) {
 }
 void InteriorRoom::end(Vec2 point,bool cancelled) {
     if (!cancelled) move(point);
+    if (panning) {panning=false;return;}
     if (dragging) {
-        const auto local=point-Vec2(0,floorY);
-        const auto anchor=fromCatalog?local:origin+(point-start);
+        const auto local=scenePoint(point);
+        const auto anchor=fromCatalog?local:origin+local-scenePoint(start);
         auto &p=draft.pieces[grabbed];
         bool inside=overview?interior::roomAt(local)==roomId:
             (p.onWall()?Rect(34,218,652,405).containsPoint(anchor):interior::onFloor(anchor,false,roomId));

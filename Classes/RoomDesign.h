@@ -5,7 +5,8 @@
 namespace ice {
 // Stable save IDs. The first four are the original chalet pieces.
 enum FurnitureKind { Chair, Rug, Lamp, Art, Sofa, Bed, Fire, Books, Wardrobe,
-            Dresser, Table, Desk, Stool, Plant, Clock, Mirror, decorSlots };
+            Dresser, Table, Desk, Stool, Plant, Clock, Mirror, SledBench, CrystalLamp, PenguinPlush, GiftChest,
+            SkiRack, CocoaCart, SnowFir, IglooNook, decorSlots };
 constexpr int decorStyles=3, themeCount=5, roomCapacity=24;
 constexpr int roomSize=720;
 struct Furnishing {
@@ -40,5 +41,6 @@ RoomPoint roomPosition(const PlacedItem &item);
 void setRoomPosition(PlacedItem &item, RoomPoint point, bool leftWall);
 bool canPlace(const RoomDesign &room, int index);
 RoomDesign chalet();
+RoomDesign villageLounge();
 RoomDesign furnished(int theme);
 }

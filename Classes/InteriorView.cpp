@@ -81,8 +81,8 @@ void floorPlan(Node *parent,int id,int theme) {
     auto frame=planRoom(id);
     const float x=frame.getMinX(),y=frame.getMinY(),s=frame.size.width;
     auto d=DrawNode::create(); parent->addChild(d);
-    const Color4F boards[]={{.71f,.57f,.43f,1},{.65f,.60f,.54f,1},{.74f,.59f,.45f,1},
-                            {.75f,.65f,.50f,1},{.59f,.47f,.35f,1}};
+    const Color4F boards[]={{.77f,.60f,.43f,1},{.69f,.78f,.80f,1},{.79f,.61f,.52f,1},
+                            {.73f,.68f,.54f,1},{.68f,.52f,.38f,1}};
     auto base=boards[theme];
     d->drawSolidRect({x,y},{x+s,y+s},Color4F(base.r*.82f,base.g*.82f,base.b*.82f,1));
     for(int row=0;row<16;++row) {
