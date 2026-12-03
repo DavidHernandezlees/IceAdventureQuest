@@ -40,6 +40,38 @@ RoomDesign chalet() {
     d.pieces={{Chair,303,150},{Rug,330,56},{Lamp,568,198},{Art,467,468}};
     return d;
 }
+namespace {
+// Restage a preset around the actual doors and cutouts of the selected room.
+void fitPreset(RoomDesign &room,int id) {
+    const auto &r=roomSpecs[id];
+    for(int i=0;i<int(room.pieces.size());++i) {
+        if(canPlace(room,i,id)) continue;
+        auto &item=room.pieces[i];
+        const auto initial=item;
+        const auto origin=roomPosition(item,id);
+        float best=1e9f;
+        auto closest=item;
+        auto tryPosition=[&]() {
+            auto p=roomPosition(item,id);
+            float dx=p.x-origin.x,dy=p.y-origin.y,dz=p.z-origin.z;
+            float distance=dx*dx+dy*dy+dz*dz;
+            if(distance<best && canPlace(room,i,id)) { best=distance;closest=item; }
+        };
+        if(item.onWall()) {
+            for(auto side:{North,East,South,West}) for(int j=0;j<=20;++j) {
+                float u=j/20.f-.5f;
+                mount(item,{u*r.width,u*r.depth,origin.z},side,id);tryPosition();
+            }
+        } else {
+            for(int row=0;row<=16;++row) for(int col=0;col<=16;++col) {
+                setRoomPosition(item,{(col/16.f-.5f)*r.width,(row/16.f-.5f)*r.depth,0},false,id);
+                tryPosition();
+            }
+        }
+        item=best<1e9f?closest:initial;
+    }
+}
+}
 RoomDesign villageLounge() {
     auto room=chalet();
     room.pieces.emplace_back(SledBench,360,112);
@@ -48,9 +80,10 @@ RoomDesign villageLounge() {
     setRoomPosition(room.pieces.back(),{.94f,-1.51f,0},false);
     room.pieces.emplace_back(SnowFir,360,112);
     setRoomPosition(room.pieces.back(),{.24f,2.40f,0},false);
+    fitPreset(room,0);
     return room;
 }
-RoomDesign furnished(int theme) {
+RoomDesign furnished(int theme,int id) {
     RoomDesign d;
     d.theme=theme;
     switch (theme) {
@@ -75,6 +108,7 @@ RoomDesign furnished(int theme) {
                   {Stool,493,134,89},{Plant,635,85,80},{Rug,318,37,108}};
         break;
     }
+    fitPreset(d,id);
     return d;
 }
 }
@@ -100,14 +134,72 @@ Footprint footprint(const PlacedItem &p) {
     float scale=p.scale/100.f;
     return {f.width*scale,f.depth*scale,f.height*scale};
 }
-// Narrow the playable strip at the two clipped corners, including the full footprint.
-float halfSpan(const RoomSpec &r,const Footprint &f,float y) {
-    float cut=std::max(0.f,r.bay-(y+.5f*r.depth-.5f*f.depth-.06f));
-    return std::max(.01f,(r.width-.12f-f.width)*.5f-cut);
+// Intersect every strip crossed by the footprint, including the inside corners.
+Span floorSpan(const RoomSpec &r,float lowY,float highY) {
+    Span span{-r.width/2,r.width/2};
+    for(int i=0;i<r.bandCount;++i) {
+        const auto &b=r.bands[i];
+        const float lo=std::max(lowY,b.y0),hi=std::min(highY,b.y1);
+        if (lo>hi) continue;
+        for(float y:{lo,hi}) {
+            float t=(y-b.y0)/(b.y1-b.y0);
+            span.low=std::max(span.low,b.left0+t*(b.left1-b.left0));
+            span.high=std::min(span.high,b.right0+t*(b.right1-b.right0));
+        }
+    }
+    return span;
+}
+bool insideFloor(const RoomSpec &r,float x,float y) {
+    for(int i=0;i<r.bandCount;++i) {
+        const auto &b=r.bands[i];
+        if(y<b.y0 || y>b.y1) continue;
+        const float t=(y-b.y0)/(b.y1-b.y0);
+        if(x>=b.left0+t*(b.left1-b.left0) && x<=b.right0+t*(b.right1-b.right0)) return true;
+    }
+    return false;
+}
+Span wallSpan(const RoomSpec &r,Wall side) {
+    const auto &top=r.bands[r.bandCount-1],&bottom=r.bands[0];
+    if(side==North) return {top.left1,top.right1};
+    if(side==South) return {bottom.left0,bottom.right0};
+    Span result{r.depth/2,-r.depth/2};
+    const bool west=side==West;
+    for(int i=0;i<r.bandCount;++i) {
+        const auto &b=r.bands[i];
+        if(west ? std::abs(b.left0+r.width/2)<.0001f && std::abs(b.left1+r.width/2)<.0001f
+                : std::abs(b.right0-r.width/2)<.0001f && std::abs(b.right1-r.width/2)<.0001f) {
+            result.low=std::min(result.low,b.y0); result.high=std::max(result.high,b.y1);
+        }
+    }
+    return result;
+}
+bool wallFixture(const RoomSpec &r,Wall wall,float &center) {
+    if(wall==North) return false;
+    for(int i=0;i<r.doorCount;++i) if(r.doors[i].wall==wall) return false;
+    auto span=wallSpan(r,wall);
+    if(span.high-span.low<2.55f) return false;
+    center=std::max(span.low+1.25f,std::min(span.high-1.25f,wall==East?0.f:-.52f));
+    return true;
+}
+namespace {
+Span floorCenters(const RoomSpec &r,const Footprint &f,float y) {
+    auto span=floorSpan(r,y-f.depth/2-.06f,y+f.depth/2+.06f);
+    span.low+=f.width/2+.06f; span.high-=f.width/2+.06f;
+    return span;
 }
 float frontLimit(const RoomSpec &r,const Footprint &f) {
-    float straightHalf=(r.width-.12f-f.width)*.5f;
-    return -(r.depth-.12f-f.depth)*.5f+std::max(0.f,r.bay-straightHalf);
+    float front=-(r.depth-.12f-f.depth)/2;
+    // Very wide custom toys may need to stand behind the narrow bow.
+    auto span=floorCenters(r,f,front);
+    if(span.low<=span.high) return front;
+    float hi=0;
+    for(int i=0;i<16;++i) {
+        float mid=(front+hi)/2;
+        auto band=floorCenters(r,f,mid);
+        if(band.low<=band.high) hi=mid; else front=mid;
+    }
+    return hi;
+}
 }
 Wall wallSide(const PlacedItem &p) {
     const int base=p.x<roomSize/2?West:North;
@@ -119,9 +211,9 @@ bool sideWall(Wall side) { return side==East || side==West; }
 struct WallRange {float from,to;};
 WallRange wallRange(Wall side,const RoomSpec &room,const Footprint &f) {
     const float margin=.12f+f.width/2;
-    if (sideWall(side)) return {-room.depth/2+room.bay+margin,room.depth/2-margin};
-    const float bay=side==South?room.bay:0.f;
-    return {-room.width/2+bay+margin,room.width/2-bay-margin};
+    const auto span=wallSpan(room,side);
+    if (span.high-span.low < 2*margin) return {(span.low+span.high)/2,(span.low+span.high)/2};
+    return {span.low+margin,span.high-margin};
 }
 }
 RoomPoint roomPosition(const PlacedItem &p,int id) {
@@ -140,7 +232,8 @@ RoomPoint roomPosition(const PlacedItem &p,int id) {
     }
     const float front=frontLimit(room,f),back=(room.depth-.12f-f.depth)*.5f;
     const float y=front+v*(back-front);
-    return {(2*u-1)*halfSpan(room,f,y),y,0};
+    const auto span=floorCenters(room,f,y);
+    return {span.low+u*(span.high-span.low),y,0};
 }
 void mount(PlacedItem &p,RoomPoint q,Wall side,int id) {
     const auto r=savedRange(p);const auto f=footprint(p);
@@ -161,8 +254,8 @@ void setRoomPosition(PlacedItem &p,RoomPoint q,bool leftWall,int id) {
     const auto &room=roomSpecs[id];
     const float front=frontLimit(room,f),back=(room.depth-.12f-f.depth)*.5f;
     const float v=ratio(q.y,front,back);
-    const float dx=halfSpan(room,f,front+v*(back-front));
-    const float u=ratio(q.x,-dx,dx);
+    const auto span=floorCenters(room,f,front+v*(back-front));
+    const float u=ratio(q.x,span.low,span.high);
     p.x=int(std::lround(r.xmin+u*(r.xmax-r.xmin)));
     p.y=int(std::lround(r.ymin+v*(r.ymax-r.ymin)));
     p.constrain();
@@ -174,7 +267,7 @@ void rotateItem(PlacedItem &p,int id) {
 }
 bool canPlace(const RoomDesign &room,int index,int id) {
     const auto &p=room.pieces[index];
-    if (furnishings[p.kind].placement=='r') return true;
+    const auto &spec=roomSpecs[id];
     auto a=roomPosition(p,id); auto f=footprint(p);
     if (p.onWall()) {
         const auto side=wallSide(p);
@@ -182,9 +275,17 @@ bool canPlace(const RoomDesign &room,int index,int id) {
         const float along=left?a.y:a.x;
         const float low=along-f.width/2, high=along+f.width/2;
         // Keep artwork on plaster, clear of the window and door casing.
-        if ((side==West || side==South) && high>-1.79f && low<.75f && a.z<2.49f && a.z+f.height>.94f) return false;
-        if (side==North && high>roomSpecs[id].width*.24f-.55f && low<roomSpecs[id].width*.24f+.55f && a.z<2.12f) return false;
-        if (side==East && high>-1.1f && low<1.1f && a.z<1.83f && a.z+f.height>1.01f) return false;
+        float fixture=0;
+        if(wallFixture(spec,side,fixture) && high>fixture-1.16f && low<fixture+1.16f) {
+            if(side==East ? a.z<1.83f && a.z+f.height>1.01f : a.z<2.49f && a.z+f.height>.94f)
+                return false;
+        }
+        const auto span=wallSpan(spec,side);
+        if(low<span.low || high>span.high) return false;
+        for(int i=0;i<spec.doorCount;++i) {
+            const auto &door=spec.doors[i];
+            if(side==door.wall && high>door.at-.56f && low<door.at+.56f && a.z<2.13f) return false;
+        }
         for (int i=0;i<int(room.pieces.size());++i) {
             const auto &other=room.pieces[i];
             if (i==index || !other.onWall() || wallSide(other)!=side) continue;
@@ -195,9 +296,18 @@ bool canPlace(const RoomDesign &room,int index,int id) {
         }
         return true;
     }
-    // Preserve clearance for the inward-opening door on the far wall.
-    if (a.x+f.width/2>roomSpecs[id].width*.24f-.47f && a.x-f.width/2<roomSpecs[id].width*.24f+.47f && a.y+f.depth/2>roomSpecs[id].depth/2-.97f)
-        return false;
+    const auto span=floorCenters(spec,f,a.y);
+    if(a.x<span.low-.001f || a.x>span.high+.001f) return false;
+    if (furnishings[p.kind].placement=='r') return true;
+    for(int i=0;i<spec.doorCount;++i) {
+        const auto &door=spec.doors[i];
+        const bool vertical=sideWall(door.wall);
+        float along=vertical?a.y:a.x;
+        float reach=(vertical?f.width:f.depth)/2;
+        float distance=door.wall==North?spec.depth/2-a.y:door.wall==South?spec.depth/2+a.y:
+                       door.wall==East?spec.width/2-a.x:spec.width/2+a.x;
+        if(std::abs(along-door.at)<.48f+(vertical?f.depth:f.width)/2 && distance<reach+.82f) return false;
+    }
     for (int i=0;i<int(room.pieces.size());++i) {
         const auto &other=room.pieces[i];
         if (i==index || other.onWall() || furnishings[other.kind].placement=='r') continue;

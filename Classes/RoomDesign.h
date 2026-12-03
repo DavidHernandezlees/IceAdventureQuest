@@ -18,11 +18,19 @@ struct Furnishing {
     Footprint shape;
     int crop[5][4];
 };
+enum Wall { North, East, South, West };
+struct FloorBand { float y0,y1,left0,right0,left1,right1; };
+struct Door { Wall wall; float at; };
+struct Span { float low,high; };
 struct RoomSpec {
     const char *name;
-    float width, depth, bay;
+    float width, depth;
     int theme;
-    bool north;
+    float x,y;
+    const FloorBand *bands;
+    int bandCount;
+    const Door *doors;
+    int doorCount;
 };
 #include "HouseCatalog.inc"
 constexpr int decorSlots=sizeof(furnishings)/sizeof(*furnishings);
@@ -49,7 +57,10 @@ struct RoomDesign {
 };
 // World coordinates are in metres, relative to the room centre.
 struct RoomPoint { float x, y, z; };
-enum Wall { North, East, South, West };
+bool wallFixture(const RoomSpec &room,Wall wall,float &center);
+Span wallSpan(const RoomSpec &room,Wall wall);
+Span floorSpan(const RoomSpec &room,float lowY,float highY);
+bool insideFloor(const RoomSpec &room,float x,float y);
 Wall wallSide(const PlacedItem &item);
 bool oppositeWall(Wall wall);
 void mount(PlacedItem &item,RoomPoint point,Wall side,int roomId);
@@ -60,5 +71,5 @@ void setRoomPosition(PlacedItem &item, RoomPoint point, bool leftWall,int roomId
 bool canPlace(const RoomDesign &room, int index,int roomId=0);
 RoomDesign chalet();
 RoomDesign villageLounge();
-RoomDesign furnished(int theme);
+RoomDesign furnished(int theme,int roomId=0);
 }

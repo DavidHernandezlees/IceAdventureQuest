@@ -8,6 +8,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from catalog import Catalog
+from layout import SHAPES, SIDES, geometry, outline, snap_room
 
 VIEWS = ("iso", "top", "reverse", "ne", "sw")
 FINISHES = ("Honey Cottage", "Lilac Loft", "Rose Garden", "Seaside Mint", "Orchard Green")
@@ -66,6 +67,11 @@ class Studio:
         self.form.pack(side="left", fill="y")
         self.preview = tk.Canvas(cols, width=300, bg="#f5edde", highlightthickness=0)
         self.preview.pack(side="right", fill="both", expand=True)
+        self.plan_screen = None
+        self.room_drag = None
+        self.preview.bind("<ButtonPress-1>", self.pick_room)
+        self.preview.bind("<B1-Motion>", self.drag_room)
+        self.preview.bind("<ButtonRelease-1>", self.drop_room)
         self.preview.bind("<Configure>", lambda _: self.draw())
         bottom = ttk.Frame(self.main)
         bottom.pack(fill="x")
@@ -105,7 +111,9 @@ class Studio:
         if index < len(rows):
             self.entry = deepcopy(rows[index])
         elif self.section == "rooms":
-            self.entry = dict(id=index, name="Playroom", width=6.2, depth=5.8, bay=1.0, side="south", theme=0)
+            top = max(rows, key=lambda r: r["layout"]["center"][1]+r["depth"]/2)
+            self.entry = dict(id=index, name="Playroom", width=6.2, depth=5.8, shape="Bow front",
+                              attach=top["id"], edge="north", offset=0, theme=0)
         else:
             self.entry = dict(id=index, name="New chair", art=0, placement="floor", size=[1.1, .87, 1.07],
                               legacy=[210, 160], prices=[75, 140], shelf=index)
@@ -131,9 +139,16 @@ class Studio:
         e = self.entry
         row("Name or language key", "name", e["name"])
         if self.section == "rooms":
-            for key, label in (("width","Width (m)"), ("depth","Depth (m)"), ("bay","Bay corner (m)")):
+            for key, label in (("width","Width (m)"), ("depth","Depth (m)")):
                 row(label, key, e[key])
-            row("Hallway wing", "side", e["side"], ["north", "south"])
+            row("Floor shape", "shape", e["shape"], list(SHAPES))
+            if index:
+                self.neighbors = {f"{r['id']+1}. {self.words.get(r['name'],r['name'])}": r["id"]
+                                  for r in rows if r["id"] != index}
+                neighbor = next(k for k, v in self.neighbors.items() if v==e["attach"])
+                row("Connect to", "neighbor", neighbor, list(self.neighbors))
+                row("Wall of neighbor", "edge", e["edge"], SIDES)
+                row("Slide along wall (m)", "offset", e["offset"])
             row("Default finish", "theme", FINISHES[e["theme"]], FINISHES)
         else:
             choices = self.art_names()
@@ -145,7 +160,7 @@ class Studio:
             row("Berry finish (coins)", "price1", e["prices"][1])
             ttk.Button(self.form, text="Import 5 PNG views…", command=self.import_art).grid(row=self.line, columnspan=2, sticky="w", pady=8)
         self.dirty = False
-        self.status.set("")
+        self.status.set("Drag a room beside another wall to reconnect it." if self.section=="rooms" else "")
         self.draw()
 
     def art_names(self):
@@ -174,8 +189,10 @@ class Studio:
         v = {k: var.get().strip() for k, var in self.vars.items()}
         e["name"] = v["name"]
         if self.section == "rooms":
-            e.update({k: float(v[k]) for k in ("width","depth","bay")})
-            e.update(side=v["side"], theme=FINISHES.index(v["theme"]))
+            e.update(width=float(v["width"]), depth=float(v["depth"]), shape=v["shape"],
+                     theme=FINISHES.index(v["theme"]))
+            if e["id"]:
+                e.update(attach=self.neighbors[v["neighbor"]], edge=v["edge"], offset=float(v["offset"]))
         else:
             art = self.art_names().index(v["art"])
             e.update(placement=v["placement"], art=-1 if art==24 else art,
@@ -196,8 +213,69 @@ class Studio:
         self.open(entry["id"])
         self.status.set("Saved to project")
 
+    def pick_room(self, event):
+        self.room_drag = None
+        if not self.plan_screen:
+            return
+        hits = self.preview.find_overlapping(event.x,event.y,event.x,event.y)
+        tags = [tag for item in reversed(hits) for tag in self.preview.gettags(item)
+                if tag.startswith("room-")]
+        if not tags:
+            return
+        index = int(tags[0][5:])
+        if index != self.entry["id"]:
+            if not self.leave():
+                return
+            self.open(index)
+        if index and self.plan_screen:
+            self.room_drag = (event.x,event.y,index)
+
+    def drag_room(self, event):
+        if not self.room_drag or not self.plan_screen:
+            return
+        x0,y0,index = self.room_drag
+        dx,dy = event.x-x0,event.y-y0
+        if abs(dx)+abs(dy)<6:
+            return
+        rooms,plan,k,project = self.plan_screen
+        x,y = plan[index]["center"]
+        x,y = x+dx/k,y-dy/k
+        snap = snap_room(rooms,index,x,y,plan)
+        self.preview.delete("ghost")
+        if snap:
+            proposed,new_plan = snap
+            name = rooms[proposed["attach"]]["name"]
+            self.status.set(f"Release to connect to {self.words.get(name,name)} on the {proposed['edge']} wall.")
+            outlines = [(i,g["center"]) for i,g in enumerate(new_plan)
+                        if i==index or g["center"]!=plan[i]["center"]]
+        else:
+            self.status.set("Move closer to a free wall.")
+            outlines = [(index,(x,y))]
+        for i,(cx,cy) in outlines:
+            points = [v for a,b in outline(plan[i]["bands"]) for v in project(cx+a,cy+b)]
+            self.preview.create_polygon(*points,fill="",outline="#26776b" if snap else "#b24938",
+                                        width=3,dash=(6,3),tags=("ghost",))
+        return snap
+
+    def drop_room(self, event):
+        if not self.room_drag:
+            return
+        x,y,index = self.room_drag
+        moved = abs(event.x-x)+abs(event.y-y)>=6
+        snap = self.drag_room(event) if moved else None
+        self.room_drag = None
+        self.preview.delete("ghost")
+        if snap:
+            proposed,_ = snap
+            self.vars["neighbor"].set(next(k for k,v in self.neighbors.items() if v==proposed["attach"]))
+            self.vars["edge"].set(proposed["edge"])
+            self.vars["offset"].set(str(proposed["offset"]))
+        elif moved:
+            self.status.set("No connection here. Drag beside a free wall.")
+
     def draw(self):
         c = self.preview
+        self.plan_screen = None
         c.delete("all")
         self.photo = None
         w, h = c.winfo_width(), c.winfo_height()
@@ -208,26 +286,41 @@ class Studio:
             if self.section == "rooms":
                 rooms = self.store.data["rooms"][:]
                 rooms[current["id"]:current["id"]+1] = [current]
-                wings = [[r for r in rooms if r["side"]==s] for s in ("north","south")]
-                widths = [sum(r["width"]+.43 for r in row)-.43 if row else 0 for row in wings]
-                depths = [max((r["depth"] for r in row),default=0) for row in wings]
-                k = min((w-38)/max(1,*widths),(h-70)/(sum(depths)+1.42))
-                mid = h/2+(depths[0]-depths[1])*k/2
-                c.create_rectangle(w/2-max(widths)*k/2, mid-.71*k, w/2+max(widths)*k/2, mid+.71*k, fill="#df9f77", outline="")
-                for j, row in enumerate(wings):
-                    x = w/2-widths[j]*k/2
-                    for r in row:
-                        a, d, b = r["width"]*k, r["depth"]*k, r["bay"]*k
-                        y = mid + (.71*k if j else -.71*k)
-                        sign = 1 if j else -1
-                        c.create_polygon(x,y,x+a,y,x+a,y+sign*(d-b),x+a-b,y+sign*d,
-                                         x+b,y+sign*d,x,y+sign*(d-b),fill=COLORS[r["theme"]],
-                                         outline="#275d61" if r["id"]==current["id"] else "#967960",width=3)
-                        door=x+a*(.74 if j else .26)
-                        c.create_line(door-k/2,y,door+k/2,y,fill="#ffecd2",width=4)
-                        c.create_text(x+a/2,y+sign*d*.48,text=self.words.get(r["name"],r["name"]),
-                                      width=max(12,a-5),fill="#493a3b")
-                        x+=a+.43*k
+                try:
+                    plan = geometry(rooms)
+                except ValueError as error:
+                    c.create_text(w/2,h/2,width=w-35,text=str(error),fill="#8d3527")
+                    return
+                left = min(g["center"][0]-r["width"]/2 for r,g in zip(rooms,plan))
+                right = max(g["center"][0]+r["width"]/2 for r,g in zip(rooms,plan))
+                low = min(g["center"][1]-r["depth"]/2 for r,g in zip(rooms,plan))
+                high = max(g["center"][1]+r["depth"]/2 for r,g in zip(rooms,plan))
+                # Leave enough garden around the house to drag a room onto an exterior wall.
+                margin_x = max(r["width"] for r in rooms)
+                margin_y = max(r["depth"] for r in rooms)
+                k = min((w-30)/max(.01,right-left+margin_x),(h-30)/max(.01,high-low+margin_y))
+                def project(x,y):
+                    return (w/2+(x-(right+left)/2)*k,h/2-(y-(high+low)/2)*k)
+                self.plan_screen = (rooms,plan,k,project)
+                for r,g in zip(rooms,plan):
+                    tag = f"room-{r['id']}"
+                    x,y = g["center"]
+                    points = [v for dx,dy in outline(g["bands"]) for v in project(x+dx,y+dy)]
+                    c.create_polygon(*points,fill=COLORS[r["theme"]],outline="#80685c",width=2,tags=(tag,))
+                    if r["id"]==current["id"]:
+                        selected=points
+                    c.create_text(*project(x,y),text=self.words.get(r["name"],r["name"]),
+                                  width=max(15,r["width"]*k*.74),fill="#423334",tags=(tag,))
+                c.create_line(*(selected+selected[:2]),fill="#275d61",width=3)
+                for r,g in zip(rooms,plan):
+                    x,y = g["center"]
+                    for side,at in g["doors"]:
+                        vertical = side in (1,3)
+                        dx = (r["width"]/2 if side==1 else -r["width"]/2) if vertical else at
+                        dy = at if vertical else (r["depth"]/2 if side==0 else -r["depth"]/2)
+                        ax,ay = project(x+dx,y+dy)
+                        hx,hy = (0,.51*k) if vertical else (.51*k,0)
+                        c.create_line(ax-hx,ay-hy,ax+hx,ay+hy,fill="#fff3cf",width=5)
             else:
                 art = current["art"]
                 if art<0 and self.images:

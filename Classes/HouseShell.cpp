@@ -24,42 +24,69 @@ Color4F shade(Color4F c,float factor) {
 void poly(DrawNode *d,std::initializer_list<Vec2> points,Color4F color) {
     d->drawSolidPoly(points.begin(),unsigned(points.size()),color);
 }
-constexpr float hall=1.42f, gap=.43f;
-struct Wing {float width=0,depth=0;};
-Wing wing(bool north) {
-    Wing a;
-    for (auto &r:ice::roomSpecs) if(r.north==north) {
-        if (a.width>0) a.width+=gap;
-        a.width+=r.width;a.depth=std::max(a.depth,r.depth);
-    }
-    return a;
+struct Bounds {float left,right,low,high;};
+const Bounds &houseBounds() {
+    static const Bounds bounds=[] {
+        Bounds box{0,0,0,0};
+        for(const auto &r:ice::roomSpecs) {
+            box.left=std::min(box.left,r.x-r.width/2); box.right=std::max(box.right,r.x+r.width/2);
+            box.low=std::min(box.low,r.y-r.depth/2); box.high=std::max(box.high,r.y+r.depth/2);
+        }
+        return box;
+    }();
+    return bounds;
 }
-float hallY() { return 345.f+(wing(false).depth-wing(true).depth)*planScale()*.5f; }
-float sideWidth(const ice::RoomSpec &r,float y) {
-    return r.width/2-std::max(0.f,r.bay-(y+r.depth/2));
+std::vector<Vec2> perimeter(const ice::RoomSpec &r) {
+    std::vector<Vec2> points;
+    auto add=[&](float x,float y) {
+        Vec2 q(x,y);
+        if(!points.empty() && points.back().distance(q)<.0001f) return;
+        if(points.size()>1 && std::abs((points.back()-points[points.size()-2]).cross(q-points.back()))<.0001f)
+            points.pop_back();
+        points.push_back(q);
+    };
+    for(int i=0;i<r.bandCount;++i) {
+        const auto &b=r.bands[i]; add(b.right0,b.y0); add(b.right1,b.y1);
+    }
+    for(int i=r.bandCount-1;i>=0;--i) {
+        const auto &b=r.bands[i]; add(b.left1,b.y1); add(b.left0,b.y0);
+    }
+    return points;
 }
 template<class P> void boards(DrawNode *d,const ice::RoomSpec &r,P point,Color4F color) {
-    const float y0=-r.depth/2;
-    const int rows=int(std::ceil(r.depth/.39f));
+    int rows=int(std::ceil(r.depth/.39f));
     for(int j=0;j<rows;++j) {
-        float start=y0+r.depth*j/rows,end=y0+r.depth*(j+1)/rows;
-        // Split the plank exactly at the bay shoulder.
-        for (int k=0;k<2;++k) {
-            const float a=k?std::max(start,y0+r.bay):start;
-            const float b=k?end:std::min(end,y0+r.bay);
-            if(b<=a) continue;
-            float wa=sideWidth(r,a),wb=sideWidth(r,b);
-            auto light=shade(color,.945f+.012f*((j*5)%8));
-            poly(d,{point(-wa,a),point(wa,a),point(wb,b),point(-wb,b)},light);
+        float start=r.depth*(float(j)/rows-.5f),end=r.depth*(float(j+1)/rows-.5f);
+        for(int i=0;i<r.bandCount;++i) {
+            const auto &b=r.bands[i];
+            float y=std::max(start,b.y0),yy=std::min(end,b.y1);
+            if(yy<=y) continue;
+            auto span=[&](float v) {
+                float t=(v-b.y0)/(b.y1-b.y0);
+                return ice::Span{b.left0+t*(b.left1-b.left0),b.right0+t*(b.right1-b.right0)};
+            };
+            auto a=span(y),z=span(yy);
+            poly(d,{point(a.low,y),point(a.high,y),point(z.high,yy),point(z.low,yy)},
+                 shade(color,.945f+.012f*((j*5)%8)));
+            if(std::abs(y-start)<.0001f)
+                d->drawSegment(point(a.low,y),point(a.high,y),.62f,shade(color,.84f));
+            for(float x=-r.width/2+.42f+(j%3)*.63f;x<r.width/2;x+=2.13f)
+                if(x>std::max(a.low,z.low)+.03f && x<std::min(a.high,z.high)-.03f)
+                    d->drawSegment(point(x,y),point(x,yy),.6f,shade(color,.83f));
         }
-        float w=sideWidth(r,start),v=sideWidth(r,end);
-        d->drawSegment(point(-w,start),point(w,start),.62f,shade(color,.84f));
-        for(float x=-r.width/2+.42f+(j%3)*.63f;x<r.width/2;x+=2.13f)
-            if(std::abs(x)<std::min(w,v)-.08f)
-                d->drawSegment(point(x,start),point(x,end),.6f,shade(color,.83f));
     }
 }
-template<class P> void wallPanel(DrawNode *d,P p,float begin,float end,const Palette &colors,bool window,bool gable=false,bool pegRail=false) {
+int outerWall(Vec2 a,Vec2 b,const ice::RoomSpec &r) {
+    const Vec2 mid=(a+b)*.5f;
+    if(std::abs(mid.x-r.width/2)<.0001f) return ice::East;
+    if(std::abs(mid.x+r.width/2)<.0001f) return ice::West;
+    if(std::abs(mid.y-r.depth/2)<.0001f) return ice::North;
+    if(std::abs(mid.y+r.depth/2)<.0001f) return ice::South;
+    return -1;
+}
+enum Fixture { Plain, Window, Pegs, Opening };
+template<class P> void wallPanel(DrawNode *d,P p,float begin,float end,const Palette &colors,Fixture fixture,float center,bool gable) {
+    const bool window=fixture==Window;
     const float ceiling=2.82f;
     auto rect=[&](float a,float b,float z,float top,Color4F c){
         poly(d,{p(a,z),p(b,z),p(b,top),p(a,top)},c);
@@ -92,8 +119,9 @@ template<class P> void wallPanel(DrawNode *d,P p,float begin,float end,const Pal
         // Small white louvres under the ridge.
         for(int j=0;j<3;++j) rect(mid-.22f+j*.035f,mid+.22f-j*.035f,2.94f+j*.077f,2.975f+j*.077f,cream);
     }
-    if (pegRail) {
-        const float mid=(begin+end)/2;
+    if (fixture==Plain) return;
+    if (fixture==Pegs) {
+        const float mid=center;
         rect(mid-1.08f,mid+1.08f,1.68f,1.80f,timber);
         for (int j=-1;j<=1;++j) {
             float u=mid+j*.69f;
@@ -107,7 +135,7 @@ template<class P> void wallPanel(DrawNode *d,P p,float begin,float end,const Pal
         }
         return;
     }
-    const float center=window?-.52f:end*.48f, half=window?1.05f:.49f;
+    const float half=window?1.05f:.49f;
     const float bottom=window?1.02f:0.f, shoulder=window?1.92f:1.71f;
     const float crest=window?.45f:.30f;
     auto arch=[&](float radius,float z0,float z1,float lift,Color4F color) {
@@ -155,39 +183,29 @@ template<class P> void wallPanel(DrawNode *d,P p,float begin,float end,const Pal
 }
 }
 float planScale() {
-    auto n=wing(true),s=wing(false);
-    return std::min(615.f/(std::max(n.width,s.width)+.65f),555.f/(n.depth+s.depth+hall));
+    const auto &b=houseBounds();
+    return std::min(615.f/(b.right-b.left+.3f),550.f/(b.high-b.low+.3f));
 }
 Rect planRoom(int id) {
     const auto &r=ice::roomSpecs[id];
-    const float scale=planScale();float x=360-wing(r.north).width*scale/2;
-    for(int i=0;i<id;++i) if(ice::roomSpecs[i].north==r.north) x+=(ice::roomSpecs[i].width+gap)*scale;
-    float y=hallY()+(r.north?hall/2:-(hall/2+r.depth))*scale;
-    return {x,y,r.width*scale,r.depth*scale};
+    const auto &b=houseBounds();
+    const float k=planScale();
+    return {360+(r.x-r.width/2-(b.left+b.right)/2)*k,342+(r.y-r.depth/2-(b.low+b.high)/2)*k,
+            r.width*k,r.depth*k};
 }
 Vec2 project(float x,float y,float z,int id,View view) {
     auto p=lens(view).screen({x,y,z},ice::roomSpecs[id]);
     return {p.x,p.y};
 }
 Vec2 planPoint(float x,float y,int id) {
-    auto b=planRoom(id);float k=planScale()*(ice::roomSpecs[id].north?-1:1);
+    auto b=planRoom(id);float k=planScale();
     return {b.getMidX()+k*x,b.getMidY()+k*y};
 }
 void garden(Node *parent,bool overhead) {
     auto d=DrawNode::create();parent->addChild(d,-1);
     if (!overhead) return;
-    // Hedges, a front walk, and a runner establish one connected house.
-    float k=planScale(),mid=hallY(),width=std::max(wing(true).width,wing(false).width)*k;
-    float left=360-width/2-6,right=360+width/2+6;
-    d->drawSolidRect({0,mid-12},{left,mid+12},paint(0xeed5aa));
-    for(float x=left-9;x>0;x-=13) d->drawSegment({x,mid-11},{x,mid+11},.8f,paint(0xc3a17e));
-    d->drawSolidRect({left,mid-hall*k/2-2},{right,mid+hall*k/2+2},timber);
-    d->drawSolidRect({left+2,mid-hall*k/2},{right-2,mid+hall*k/2},paint(0xf6d4a1));
-    d->drawSolidRect({left+6,mid-7},{right-6,mid+7},paint(0xdc7666));
-    for(float x=left+9;x<right-6;x+=10) d->drawDot({x,mid},1.35f,cream);
     for(int side:{-1,1}) for(int j=0;j<7;++j) {
-        float x=360+side*(width/2+16+4*(j%2)),y=mid+(j-3)*61;
-        if (j==3) continue;
+        float x=360+side*(322+4*(j%2)),y=342+(j-3)*76;
         d->drawSolidCircle({x,y},12,0,24,paint(0x70a782));
         d->drawSolidCircle({x-3,y+3},9.2f,0,24,paint(0xa9cd8b));
         for(int f=0;f<3;++f) d->drawDot({x-5+f*4,y+3*(f%2)},2,paint(j%2?0xffab9e:0xffdf81));
@@ -195,60 +213,92 @@ void garden(Node *parent,bool overhead) {
 }
 void shell(Node *parent,int theme,Rect frame,int id,View view) {
     const auto &r=ice::roomSpecs[id];const auto &pal=finishes[theme];
-    float w=r.width/2,h=r.depth/2,b=r.bay;
+    const auto ring=perimeter(r);
     auto d=DrawNode::create();parent->addChild(d);
     d->setScaleX(frame.size.width/720);d->setScaleY(frame.size.height/720);d->setPosition(frame.origin);
     auto p=[&](float x,float y,float z=0.f){return project(x,y,z,id,view);};
-    std::array<Vec2,6> ring{{{-w,-h+b},{-w+b,-h},{w-b,-h},{w,-h+b},{w,h},{-w,h}}};
-    for(int j=0;j<6;++j) {
-        auto a=ring[j],v=ring[(j+1)%6];
+    for(size_t j=0;j<ring.size();++j) {
+        auto a=ring[j],v=ring[(j+1)%ring.size()];
         poly(d,{p(a.x,a.y),p(v.x,v.y),p(v.x,v.y,-.25f),p(a.x,a.y,-.25f)},j%2?timber:shade(timber,.89f));
         d->drawSegment(p(a.x,a.y,-.18f),p(v.x,v.y,-.18f),1.2f,shade(timber,.79f));
     }
     auto floor=[&](float x,float y){return p(x,y,0);};
     boards(d,r,floor,paint(pal.floor));
-    for(int j=0;j<5;++j) {
-        auto a=ring[j],v=ring[j+1];d->drawSegment(floor(a.x,a.y),floor(v.x,v.y),1.9f,cream);
+    // Paint only the rear-facing cutaway walls, including returns at inside corners.
+    std::vector<size_t> visible;
+    for(size_t j=0;j<ring.size();++j) {
+        auto a=ring[j],b=ring[(j+1)%ring.size()];
+        d->drawSegment(floor(a.x,a.y),floor(b.x,b.y),1.9f,cream);
+        float facing=(b-a).dot(Vec2(1,1));
+        if((view==View::Opposite?facing:-facing)>.001f) visible.push_back(j);
     }
-    if (view==View::Opposite) {
-        wallPanel(d,[&](float u,float z){return p(w,u,z);},-h+b,h,pal,false,false,true);
-        auto bay=[&](float u,float z){return p(w-b+b*u,-h+b*u,z);};
-        poly(d,{bay(0,0),bay(1,0),bay(1,2.82f),bay(0,2.82f)},paint(pal.paper));
-        poly(d,{bay(0,.06f),bay(1,.06f),bay(1,.69f),bay(0,.69f)},paint(pal.panel));
-        for (float z:{.05f,.70f,2.79f}) d->drawSegment(bay(0,z),bay(1,z),2.6f,cream);
-        wallPanel(d,[&](float u,float z){return p(u,-h,z);},-w+b,w-b,pal,true,true);
-    } else {
-        wallPanel(d,[&](float u,float z){return p(-w,u,z);},-h+b,h,pal,true);
-        wallPanel(d,[&](float u,float z){return p(u,h,z);},-w,w,pal,false,true);
+    auto depth=[&](size_t j) {
+        auto m=(ring[j]+ring[(j+1)%ring.size()])*.5f;
+        return floor(m.x,m.y).y;
+    };
+    std::sort(visible.begin(),visible.end(),[&](size_t a,size_t b){return depth(a)>depth(b);});
+    for(auto j:visible) {
+        auto a=ring[j],b=ring[(j+1)%ring.size()];
+        const float length=a.distance(b);
+        const int side=outerWall(a,b,r);
+        bool vertical=side==ice::East || side==ice::West;
+        if((vertical?a.y>b.y:a.x>b.x)) std::swap(a,b);
+        const auto dir=(b-a)/length;
+        auto wall=[&](float u,float z){return p(a.x+dir.x*u,a.y+dir.y*u,z);};
+        float start=vertical?a.y:a.x;
+        auto gable=(side==ice::North || side==ice::South) && length>3.3f;
+        std::vector<float> doors;
+        for(int n=0;n<r.doorCount;++n)
+            if(r.doors[n].wall==side) doors.push_back(r.doors[n].at-start);
+        if(doors.empty()) {
+            Fixture fixture=Plain;
+            float center=0;
+            if(side>=0 && ice::wallFixture(r,ice::Wall(side),center))
+                fixture=side==ice::East?Pegs:Window;
+            wallPanel(d,wall,0,length,pal,fixture,center-start,gable);
+        } else {
+            std::sort(doors.begin(),doors.end());
+            for(size_t i=0;i<doors.size();++i) {
+                float lo=i?(doors[i-1]+doors[i])/2:0,hi=i+1<doors.size()?(doors[i]+doors[i+1])/2:length;
+                wallPanel(d,wall,lo,hi,pal,Opening,doors[i],gable && doors.size()==1);
+            }
+        }
     }
 }
 void floorPlan(Node *parent,int id,int theme) {
     const auto &r=ice::roomSpecs[id];const auto &pal=finishes[theme];
-    const float w=r.width/2,h=r.depth/2,b=r.bay,door=r.width*.24f;
     auto p=[&](float x,float y){return planPoint(x,y,id);};
     auto d=DrawNode::create();parent->addChild(d);
     boards(d,r,p,paint(pal.floor));
-    auto segment=[&](float x,float y,float xx,float yy,Color4F c,float thick) {
-        d->drawSegment(p(x,y),p(xx,yy),thick,c);
-    };
-    auto wall=[&](float x,float y,float xx,float yy) {
-        segment(x,y,xx,yy,edge,3.6f);segment(x,y,xx,yy,paint(pal.panel),2.25f);
-    };
-    wall(-w,-h+b,-w+b,-h);wall(-w+b,-h,w-b,-h);wall(w-b,-h,w,-h+b);
-    segment(-1.57f,-h,.53f,-h,paint(0x73bac6),2.75f);
-    segment(-1.57f,-h,.53f,-h,paint(0xd1f6ed),1.1f);
-    segment(-.52f,-h-.05f,-.52f,-h+.05f,edge,1.f);
-    wall(w,-h+b,w,h);wall(w,h,door+.51f,h);wall(door-.51f,h,-w,h);
-    wall(-w,h,-w,.6f);wall(-w,-1.65f,-w,-h+b);
-    segment(-w,-1.65f,-w,.6f,paint(0x62acbe),2.5f);
-    segment(-w,-1.65f,-w,.6f,paint(0xd1f6ed),1.25f);
-    segment(-w-.05f,-.52f,-w+.05f,-.52f,edge,1.f);
-    segment(door-.51f,h,door-.51f,h-1.02f,timber,1.5f);
-    Vec2 last=p(door+.51f,h);
-    for(int j=1;j<=16;++j) {
-        float a=j*1.5707963f/16;
-        Vec2 next=p(door-.51f+1.02f*std::cos(a),h-1.02f*std::sin(a));
-        d->drawSegment(last,next,.55f,shade(paint(pal.floor),.71f));last=next;
+    const auto ring=perimeter(r);
+    for(size_t j=0;j<ring.size();++j) {
+        auto a=ring[j],b=ring[(j+1)%ring.size()];
+        int side=outerWall(a,b,r);
+        auto line=[&](Vec2 v,Vec2 w,float rad,Color4F color){d->drawSegment(p(v.x,v.y),p(w.x,w.y),rad,color);};
+        line(a,b,3.6f,edge);line(a,b,2.25f,paint(pal.panel));
+        if(side<0) continue;
+        bool vertical=side==ice::East || side==ice::West;
+        auto along=[&](float u){return vertical?Vec2(a.x,u):Vec2(u,a.y);};
+        float center=0;
+        if(side!=ice::East && ice::wallFixture(r,ice::Wall(side),center)) {
+            line(along(center-1.05f),along(center+1.05f),2.8f,paint(0x69abb8));
+            line(along(center-1.05f),along(center+1.05f),1.2f,paint(0xd1f6ed));
+        }
+        for(int n=0;n<r.doorCount;++n) {
+            const auto &door=r.doors[n];
+            if(door.wall!=side) continue;
+            Vec2 hinge=along(door.at-.51f),closed=along(door.at+.51f);
+            line(hinge,closed,3.9f,cream);
+            if(side==ice::South || side==ice::West) continue;
+            Vec2 inward=side==ice::North?Vec2(0,-1.02f):Vec2(-1.02f,0);
+            line(hinge,hinge+inward,1.35f,timber);
+            Vec2 last=closed;
+            for(int k=1;k<=12;++k) {
+                float angle=k*1.5707963f/12;
+                Vec2 next=hinge+(closed-hinge)*std::cos(angle)+inward*std::sin(angle);
+                line(last,next,.55f,timber);last=next;
+            }
+        }
     }
 }
 }

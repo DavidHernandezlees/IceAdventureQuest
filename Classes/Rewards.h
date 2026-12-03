@@ -28,16 +28,23 @@ struct Rewards {
     std::set<std::string> receipts;
     Rewards() {
         decorOwned.fill(1);
-        design.theme=roomSpecs[0].theme;
-        for (int id=1;id<houseRoomCount;++id) {
-            if (id<4) otherRooms[id-1]=furnished(roomSpecs[id].theme);
-            else otherRooms[id-1].theme=roomSpecs[id].theme;
-        }
+        // Catalog geometry is fixed for this build. Fit the starter sets just once.
+        static const auto starter=[] {
+            std::array<RoomDesign,houseRoomCount> rooms{};
+            rooms[0]=villageLounge();
+            for(int id=0;id<houseRoomCount;++id) {
+                if(id>0 && id<4) rooms[id]=furnished(roomSpecs[id].theme,id);
+                rooms[id].theme=roomSpecs[id].theme;
+            }
+            return rooms;
+        }();
+        design=starter[0];
+        for(int id=1;id<houseRoomCount;++id) otherRooms[id-1]=starter[id];
     }
     std::array<int, decorSlots> decorOwned;
     // Room zero keeps the original wallet layout. All other rooms
     // share its collection of purchased furniture styles.
-    RoomDesign design = villageLounge();
+    RoomDesign design;
     std::array<RoomDesign,houseRoomCount-1> otherRooms;
     const RoomDesign &room(int index) const { return index == 0 ? design : otherRooms.at(index-1); }
     bool ownsDecor(int slot, int style) const;

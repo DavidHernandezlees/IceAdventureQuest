@@ -8,9 +8,11 @@ from pathlib import Path
 import re
 import tempfile
 
+from layout import bake, setup_legacy
+
 
 def validate(data):
-    if data.get("version") != 1:
+    if data.get("version") != 2:
         raise ValueError("Unsupported house catalog version.")
     for collection, minimum in (("rooms", 4), ("furniture", 24)):
         rows = data[collection]
@@ -23,10 +25,11 @@ def validate(data):
             if not isinstance(name, str) or not (1 <= len(name.strip()) <= 64) or not all(c.isprintable() for c in name):
                 raise ValueError("Each name must have 1 to 64 printable characters.")
     for r in data["rooms"]:
-        for key, low, high in (("width", 5.5, 10), ("depth", 5.5, 10), ("bay", .25, 1.55)):
+        for key, low, high in (("width", 5.5, 10), ("depth", 5.5, 10)):
             number(r[key], low, high, key)
-        if r["side"] not in ("north", "south") or r["theme"] not in range(5):
-            raise ValueError("Choose a wing and a room finish.")
+        if r["theme"] not in range(5):
+            raise ValueError("Choose a room finish.")
+    bake(data["rooms"])
     if sorted(f["shelf"] for f in data["furniture"]) != list(range(len(data["furniture"]))):
         raise ValueError("Shelf positions must form a complete sequence.")
     for f in data["furniture"]:
@@ -96,6 +99,9 @@ class Catalog:
         self.path = self.project / "content" / "house.json"
         self.original = self.path.read_bytes()
         self.data = json.loads(self.original)
+        if self.data.get("version")==1:
+            setup_legacy(self.data["rooms"])
+            self.data["version"]=2
         validate(self.data)
 
     def save(self, section, entry, images=None):

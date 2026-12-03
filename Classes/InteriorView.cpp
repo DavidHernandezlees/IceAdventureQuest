@@ -30,7 +30,7 @@ Color3B finishColor(int kind,int style) {
 }
 Vec2 floorFromScreen(Vec2 point,View view,int id) {
     if(view==View::Plan) {
-        auto frame=planRoom(id);auto k=planScale()*(ice::roomSpecs[id].north?-1:1);
+        auto frame=planRoom(id);auto k=planScale();
         return {(point.x-frame.getMidX())/k,(point.y-frame.getMidY())/k};
     }
     auto p=lens(view).floor(point.x,point.y,ice::roomSpecs[id]);
@@ -51,13 +51,13 @@ bool onWall(Vec2 point,View view,int id) {
     ice::Wall side;const auto &r=ice::roomSpecs[id];
     const auto p=lens(view).wall(point.x,point.y,r,side);
     if (p.z<0 || p.z>2.85f) return false;
-    if (side==ice::East || side==ice::West) return p.y>=-r.depth/2+r.bay && p.y<=r.depth/2;
-    const float limit=r.width/2-(side==ice::South?r.bay:0);
-    return std::abs(p.x)<=limit;
+    auto range=ice::wallSpan(r,side);
+    float along=side==ice::East || side==ice::West?p.y:p.x;
+    return along>=range.low && along<=range.high;
 }
 bool onFloor(Vec2 point,View view,int id) {
     auto q=floorFromScreen(point,view,id);auto &r=ice::roomSpecs[id];
-    return std::abs(q.y)<=r.depth/2 && std::abs(q.x)<=r.width/2-std::max(0.f,r.bay-q.y-r.depth/2);
+    return ice::insideFloor(r,q.x,q.y);
 }
 Vec2 position(const ice::PlacedItem &p,View view,int id) {
     auto q=ice::roomPosition(p,id);
@@ -125,7 +125,6 @@ Node *piece(Node *parent,const ice::PlacedItem &p,View view,int id,bool selected
     }
     auto sprite=model(p.kind,p.style,imageView);
     if (!sprite) return node;
-    if(overhead && ice::roomSpecs[id].north) node->setRotation(180);
     sprite->setColor(finishColor(p.kind,p.style));
     const auto r=crop(p.kind,p.style,imageView);
     const auto camera=lens(view);

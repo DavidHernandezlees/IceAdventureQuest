@@ -27,3 +27,8 @@ set_tests_properties(custom_campaign original_campaign map_rewards PROPERTIES WO
 
 add_executable(index_original "../tools/index_original.cpp")
 target_link_libraries(index_original PRIVATE puzzle_rules)
+
+find_package(Python3 QUIET COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME house_layout COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/house_layout_test.py")
+endif()

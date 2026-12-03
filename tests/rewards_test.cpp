@@ -165,9 +165,9 @@ int main() {
     auto &picture=floor.pieces.back();
     ice::setRoomPosition(picture,{0,-.5f,1.3f},true);
     assert(!ice::canPlace(floor,3)); // Window.
-    ice::setRoomPosition(picture,{0,1.7f,1.3f},true);
+    ice::setRoomPosition(picture,{0,2.f,1.3f},true);
     point=ice::roomPosition(picture);
-    assert(point.x< -2.8f && std::abs(point.y-1.7f)<.04f && ice::canPlace(floor,3));
+    assert(point.x< -2.8f && std::abs(point.y-2.f)<.04f && ice::canPlace(floor,3));
     ice::setRoomPosition(picture,{-.9f,0,1.3f},false);
     point=ice::roomPosition(picture);
     assert(point.y>2.8f && std::abs(point.x+.9f)<.04f && ice::canPlace(floor,3));
@@ -175,6 +175,44 @@ int main() {
         const auto preset=ice::furnished(theme);
         for (int i=0;i<int(preset.pieces.size());++i) assert(ice::canPlace(preset,i));
     }
+    // Openings must connect to the identical opening in the neighboring room.
+    for (int id=0;id<ice::houseRoomCount;++id) {
+        const auto &spec=ice::roomSpecs[id];
+        auto doorPoint=[](const ice::RoomSpec &r,const ice::Door &d) {
+            bool vertical=d.wall==ice::East || d.wall==ice::West;
+            return ice::RoomPoint{r.x+(vertical?(d.wall==ice::East?1:-1)*r.width/2:d.at),
+                                  r.y+(vertical?d.at:(d.wall==ice::North?1:-1)*r.depth/2),0};
+        };
+        for(int i=0;i<spec.doorCount;++i) {
+            auto d=spec.doors[i];auto point=doorPoint(spec,d);
+            bool matched=false;
+            for(const auto &other:ice::roomSpecs) for(int j=0;j<other.doorCount;++j) {
+                auto candidate=other.doors[j]; auto q=doorPoint(other,candidate);
+                if(candidate.wall==(d.wall+2)%4 && std::abs(q.x-point.x)<.001f &&
+                   std::abs(q.y-point.y)<.001f) matched=true;
+            }
+            assert(matched);
+        }
+        for(int theme=0;theme<ice::themeCount;++theme) {
+            auto layout=ice::furnished(theme,id);
+            for(int i=0;i<int(layout.pieces.size());++i) assert(ice::canPlace(layout,i,id));
+        }
+        for(int kind=0;kind<ice::decorSlots;++kind) {
+            ice::PlacedItem item(kind,360,112,120);
+            if(item.onWall()) continue;
+            for(int turn=0;turn<4;++turn) for(int y=-5;y<=5;++y) for(int x=-5;x<=5;++x) {
+                item.turns=turn;
+                ice::setRoomPosition(item,{x*spec.width/10,y*spec.depth/10,0},false,id);
+                auto anchor=ice::roomPosition(item,id);auto size=ice::footprint(item);
+                for(int dx:{-1,1}) for(int dy:{-1,1})
+                    assert(ice::insideFloor(spec,anchor.x+dx*size.width/2,anchor.y+dy*size.depth/2));
+            }
+        }
+    }
+    // The bedroom's missing southeast corner is garden space, not a drop target.
+    const ice::FloorBand lshape[]={{-3,0,-3,1,-3,1},{0,3,-3,3,-3,3}};
+    const ice::RoomSpec bedroomSpec{"Test L",6,6,0,0,0,lshape,2,nullptr,0};
+    assert(!ice::insideFloor(bedroomSpec,bedroomSpec.width*.45f,-bedroomSpec.depth*.4f));
     // The old 16-slot v5 house gains the eight free Pine finishes on load.
     auto v5=v4;
     v5[1]='5';v5.pop_back();v5+=",[[1],[2],[3]]]";

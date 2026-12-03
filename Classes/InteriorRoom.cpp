@@ -181,7 +181,7 @@ void InteriorRoom::previewRoom(int theme,bool furnished) {
     preset=furnished;
     page=Rooms;
     selected=-1;
-    draft=preset?ice::furnished(theme):saved();
+    draft=preset?ice::furnished(theme,roomId):saved();
     draft.theme=theme;
     if (preset) for (auto &p:draft.pieces) p.style=collection;
     render();
@@ -238,7 +238,7 @@ void InteriorRoom::render() {
         auto labels=Node::create();scene->addChild(labels,4000);
         for (int i=0;i<ice::houseRoomCount;++i) {
             auto rect=interior::planRoom(i);
-            float x=rect.getMidX(),y=ice::roomSpecs[i].north?rect.getMaxY()+12:rect.getMinY()-12;
+            float x=rect.getMidX(),y=rect.getMidY()+rect.size.height*.21f;
             float width=std::min(144.f,rect.size.width-4);
             gameUI::panel(labels,x-width/2,y-12,width,24,i==roomId?teal:navy,12);
             caption(labels,tr(ice::roomSpecs[i].name),18,x,y,width-6);

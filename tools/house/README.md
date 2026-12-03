@@ -10,7 +10,11 @@ Playhouse Studio is the offline desktop content editor for Ice Adventure Quest m
 
 ## Add a room
 
-Select **Rooms → Add new…**. Choose a display name, width, depth, bay corner size, hallway wing, and default finish. The plan updates while you work. Each new room gets an entrance on its hallway side. **Save to project** appends it to the house. Existing players get the new room on their next app update.
+Start with **Rooms**. Pick an existing room or click **Add new…**. Enter the name, width and depth, then select a **Floor shape** and **Default finish**. The first room anchors the plan. For every other room, choose **Connect to** and the **Wall of neighbor**. Positive **Slide along wall (m)** moves the new room east along a north/south wall, or north along an east/west wall. A value of zero aligns the room centers along that wall. You can also drag any room except the anchor on the plan. A green outline shows a valid connection. Release to stage the move and click **Save to project** to keep it.
+
+For example, add a reading room, select **Octagonal**, connect it to **Study** on the **north** wall and set the slide to **0**. The preview shows the matching doorway. **Save to project** writes the arrangement to `content/house.json`. Changing a parent's position moves its attached rooms too. Overlapping rooms, loops and connections with too little shared wall show an explanation and cannot be saved.
+
+Use the editor and game source from the same update. Opening an older hallway catalog carries its room IDs and furniture forward. Save once to write the new floor geometry, then rebuild the APK. Existing player furniture uses room-relative positions, so an item's position can shift to fit a narrower part of the new floor.
 
 ## Add furniture
 
