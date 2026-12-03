@@ -25,8 +25,8 @@ android {
         applicationId 'com.iceadventurequest.frosttrail'
         minSdk 23
         targetSdk 28
-        versionCode 13
-        versionName '1.6.4'
+        versionCode 14
+        versionName '1.7.0'
         manifestPlaceholders = [adsAppId: adsApp ?: sampleApp]
         buildConfigField 'String', 'BILLING_KEY', groovy.json.JsonOutput.toJson(storeKey)
         buildConfigField 'String', 'VIDEO_UNIT', groovy.json.JsonOutput.toJson(adsApp ? adsUnit : '')

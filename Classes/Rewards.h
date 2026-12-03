@@ -28,10 +28,14 @@ struct Rewards {
     std::set<std::string> receipts;
     Rewards() { decorOwned.fill(1); }
     std::array<int, decorSlots> decorOwned;
+    // Room zero keeps the original wallet layout. The other three rooms
+    // share its collection of purchased furniture styles.
     RoomDesign design = chalet();
+    std::array<RoomDesign,3> otherRooms{{furnished(1),furnished(3),furnished(2)}};
+    const RoomDesign &room(int index) const { return index == 0 ? design : otherRooms.at(index-1); }
     bool ownsDecor(int slot, int style) const;
     int roomPrice(const RoomDesign &next, int mapLevel) const;
-    bool applyRoom(const RoomDesign &next, int mapLevel, int approvedCoins=0);
+    bool applyRoom(const RoomDesign &next, int mapLevel, int approvedCoins=0, int roomIndex=0);
     int nextDay(int today) const;
     bool claim(int today);
     bool claimStarChest(int stars, int firstBooster, int secondBooster);

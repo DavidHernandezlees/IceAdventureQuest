@@ -16,14 +16,16 @@ private:
         int kind; // Only catalog tiles can be dragged into the scene.
     };
     void render();
+    const ice::RoomDesign &saved() const;
     void drawPiece(int index);
+    void switchView();
     void showCatalog();
     void showEditor();
     void showRooms();
     void button(cocos2d::Rect box,const std::string &text,bool active,std::function<void()> action);
     void home();
     void select(int index);
-    void add(ice::PlacedItem p);
+    bool add(ice::PlacedItem p, bool findSpace=true);
     void previewRoom(int theme,bool furnished);
     void adjust(int delta);
     bool save(int approvedCoins=0);
@@ -41,7 +43,10 @@ private:
     int collection=0;
     std::function<void()> back;
     ice::RoomDesign draft;
-    std::vector<ice::RoomDesign> history;
+    std::array<std::vector<ice::RoomDesign>,4> histories;
+    int roomId=0, touchedRoom=-1;
+    bool overview=false;
+    ice::PlacedItem originalPiece{ice::Chair,360,112};
     std::string notice;
     cocos2d::Node *scene=nullptr;
     std::vector<cocos2d::Node *> pieces;

@@ -140,5 +140,12 @@
   "roomStore": "收起",
   "roomPreview": "预览",
   "roomBuySet": "购买并替换",
-  "roomPlace": "放置"
+  "roomPlace": "放置",
+  "roomLounge": "客厅",
+  "roomDining": "餐厅",
+  "roomStudy": "书房",
+  "roomPlan": "房屋平面图",
+  "roomCutaway": "房间视图",
+  "roomPlanHint": "点按房间进入，或把家具拖到平面图中。",
+  "roomBlocked": "这里已有家具，请换个位置。"
 }

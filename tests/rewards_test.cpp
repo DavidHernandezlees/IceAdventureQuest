@@ -4,6 +4,7 @@
 #include <cassert>
 #include <fstream>
 #include <ctime>
+#include <cmath>
 #include <sstream>
 
 int main() {
@@ -107,6 +108,70 @@ int main() {
         assert(!piece.valid());
         piece.constrain();
         assert(piece.valid() && piece.x>0 && piece.scale==120);
+    }
+    // A real v4 layout may have an empty room or an owned premium finish.
+    const std::string v4="[4,23,285,-1,0,0,0,0,0,0,3,3,0,1,0,0,0,0,0,0,0,[],2,"
+        "[3,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],[4,[0,1,303,150,100,false]]]";
+    ice::Rewards house;
+    assert(house.decode(v4,revision) && house.room(0).theme==4 && revision==23);
+    auto lounge=house.design;
+    auto study=house.room(3);
+    auto bedroom=house.room(1);
+    auto dining=house.room(2);
+    assert(house.gold==285 && house.starChests==2 && house.ownsDecor(ice::Chair,1));
+    assert(lounge.pieces.size()==1 && lounge.pieces[0]==ice::PlacedItem(ice::Chair,303,150,100,1));
+    bedroom.pieces.clear();
+    assert(house.applyRoom(bedroom,1,0,1));
+    dining.pieces.emplace_back(ice::Sofa,270,205,80,1);
+    assert(!house.applyRoom(dining,1,0,2) && house.gold==285);
+    assert(house.applyRoom(dining,1,140,2) && house.gold==145);
+    assert(house.design==lounge && house.room(3)==study && house.room(1)==bedroom);
+    assert(house.applyRoom(dining,1,0,3) && house.gold==145);
+    assert(!house.applyRoom(dining,1,0,4));
+    const auto encoded=house.encode(24);
+    assert(restored.decode(encoded,revision) && revision==24);
+    for (int i=0;i<4;++i) assert(restored.room(i)==house.room(i));
+    auto broken=encoded;
+    auto token=broken.rfind("270,205");
+    broken.replace(token,7,"900,205");
+    assert(!restored.decode(broken,revision) && restored.encode(24)==encoded);
+    broken=encoded;
+    token=broken.rfind("4,1,270,205");
+    broken[token+2]='2';
+    assert(!restored.decode(broken,revision) && restored.encode(24)==encoded);
+
+    ice::RoomDesign floor;
+    floor.pieces={{ice::Sofa,300,130},{ice::Table,200,80},{ice::Rug,305,70}};
+    auto &sofa=floor.pieces[0];
+    auto &table=floor.pieces[1];
+    ice::setRoomPosition(sofa,{.74f,-.72f,0},false);
+    auto point=ice::roomPosition(sofa);
+    assert(std::abs(point.x-.74f)<.02f && std::abs(point.y+.72f)<.02f);
+    ice::setRoomPosition(table,point,false);
+    assert(!ice::canPlace(floor,1) && ice::canPlace(floor,2));
+    ice::setRoomPosition(table,{-2.5f,1,0},false);
+    assert(ice::canPlace(floor,1));
+    auto bounds=ice::footprint(sofa);
+    sofa.flipped=true;
+    assert(ice::footprint(sofa).depth==bounds.width);
+    ice::setRoomPosition(sofa,{30,-30,0},false);
+    point=ice::roomPosition(sofa);
+    assert(point.x+ice::footprint(sofa).width/2<3 && point.y-ice::footprint(sofa).depth/2>-3);
+    ice::setRoomPosition(table,{1.5f,2.6f,0},false);
+    assert(!ice::canPlace(floor,1)); // Door clearance.
+    floor.pieces.emplace_back(ice::Art,510,430);
+    auto &picture=floor.pieces.back();
+    ice::setRoomPosition(picture,{0,-.5f,1.3f},true);
+    assert(!ice::canPlace(floor,3)); // Window.
+    ice::setRoomPosition(picture,{0,1.7f,1.3f},true);
+    point=ice::roomPosition(picture);
+    assert(point.x< -2.8f && std::abs(point.y-1.7f)<.04f && ice::canPlace(floor,3));
+    ice::setRoomPosition(picture,{-.9f,0,1.3f},false);
+    point=ice::roomPosition(picture);
+    assert(point.y>2.8f && std::abs(point.x+.9f)<.04f && ice::canPlace(floor,3));
+    for (int theme=0;theme<ice::themeCount;++theme) {
+        const auto preset=ice::furnished(theme);
+        for (int i=0;i<int(preset.pieces.size());++i) assert(ice::canPlace(preset,i));
     }
     std::ifstream source("Resources/level/1.txt");
     std::ostringstream json;json<<source.rdbuf();

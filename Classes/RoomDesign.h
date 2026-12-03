@@ -32,6 +32,13 @@ struct RoomDesign {
     std::vector<PlacedItem> pieces;
     bool operator==(const RoomDesign &other) const;
 };
+// World coordinates in metres. The cutaway has a 6 m square floor.
+struct RoomPoint { float x, y, z; };
+struct Footprint { float width, depth, height; };
+Footprint footprint(const PlacedItem &item);
+RoomPoint roomPosition(const PlacedItem &item);
+void setRoomPosition(PlacedItem &item, RoomPoint point, bool leftWall);
+bool canPlace(const RoomDesign &room, int index);
 RoomDesign chalet();
 RoomDesign furnished(int theme);
 }

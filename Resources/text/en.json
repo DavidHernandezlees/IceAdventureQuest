@@ -117,5 +117,12 @@
   "roomStore": "Put away",
   "roomPreview": "Preview",
   "roomBuySet": "Buy & replace",
-  "roomPlace": "Place"
+  "roomPlace": "Place",
+  "roomLounge": "Lounge",
+  "roomDining": "Dining room",
+  "roomStudy": "Study",
+  "roomPlan": "House plan",
+  "roomCutaway": "Room view",
+  "roomPlanHint": "Tap a room to enter, or drag furniture onto the plan.",
+  "roomBlocked": "That space is occupied. Try another spot."
 }

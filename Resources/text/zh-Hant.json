@@ -140,5 +140,12 @@
   "roomStore": "收起",
   "roomPreview": "預覽",
   "roomBuySet": "購買並替換",
-  "roomPlace": "放置"
+  "roomPlace": "放置",
+  "roomLounge": "客廳",
+  "roomDining": "餐廳",
+  "roomStudy": "書房",
+  "roomPlan": "房屋平面圖",
+  "roomCutaway": "房間視圖",
+  "roomPlanHint": "點選房間進入，或將家具拖到平面圖上。",
+  "roomBlocked": "這裡已有家具，請換個位置。"
 }

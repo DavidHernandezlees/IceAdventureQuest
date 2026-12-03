@@ -140,5 +140,12 @@
   "roomStore": "片付ける",
   "roomPreview": "プレビュー",
   "roomBuySet": "購入して変更",
-  "roomPlace": "配置"
+  "roomPlace": "配置",
+  "roomLounge": "リビング",
+  "roomDining": "ダイニング",
+  "roomStudy": "書斎",
+  "roomPlan": "間取り図",
+  "roomCutaway": "部屋を見る",
+  "roomPlanHint": "部屋をタップして入るか、家具を間取り図にドラッグします。",
+  "roomBlocked": "そこには家具があります。別の場所を選んでください。"
 }
