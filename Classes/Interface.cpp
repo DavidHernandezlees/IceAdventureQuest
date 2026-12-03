@@ -293,7 +293,14 @@ void saveWin(int stage, int count, int score) {
                         std::max(count, best(stage, "stars")));
     u->setIntegerForKey(scoreKey(stage,"score").c_str(),
                         std::max(score, best(stage, "score")));
-    int next=std::max(unlocked(),std::min(stage+1,levelCount()));
+    int following = std::min(stage + 1, levelCount());
+    int next = std::max(unlocked(), following);
+    int slot = mapSlot(following);
+    // Older saves have level scores but no record of the costume films.
+    // Replaying the preceding level lets those players see each film once.
+    int seen = u->getIntegerForKey("original.seenCostumes", 0);
+    if (slot >= 3 && slot <= 8 && !(seen & (1 << slot)))
+        u->setIntegerForKey("original.pendingCostume", following);
     u->setStringForKey("original.unlocked",catalog().at(next-1));
     u->flush();
 }

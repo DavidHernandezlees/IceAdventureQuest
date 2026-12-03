@@ -107,6 +107,7 @@ bool MainMenuScene::initialize(int stage, int previousStage) {
     else title();
     auto key = EventListenerKeyboard::create();
     key->onKeyReleased = [this](EventKeyboard::KeyCode k, Event *) {
+        if (getChildByName("costumeUnlock")) return;
         if (k != EventKeyboard::KeyCode::KEY_ESCAPE && k != EventKeyboard::KeyCode::KEY_BACK) return;
         if (features) features->back();
         else if (options) closeSettings();
@@ -146,6 +147,7 @@ void MainMenuScene::title() {
     play->addClickEventListener([this, play](Ref *) {
         play->setTouchEnabled(false);
         gameUI::effect("Click-Button");
+        if (playCostumeUnlock(this)) return;
         int stage = gameUI::unlocked();
         if (stage == 1) gameUI::go(GameScene::createStage(1));
         else map(stage);
@@ -573,4 +575,52 @@ void MainMenuScene::settings() {
                        [this, id] { gameUI::language(id); settings(); }, id == gameUI::lang());
     }
     gameUI::button(options, gameUI::tr("back"), 360, 410, 270, 72, [this] { closeSettings(); });
+}
+
+bool MainMenuScene::playCostumeUnlock(Scene *source) {
+    if (source->getChildByName("costumeUnlock")) return true;
+    auto save = UserDefault::getInstance();
+    int stage = save->getIntegerForKey("original.pendingCostume", 0);
+    if (stage < 1 || stage > gameUI::unlocked()) return false;
+    int slot = gameUI::mapSlot(stage);
+    if (slot < 3 || slot > 8) return false;
+
+    auto overlay = ui::Layout::create();
+    overlay->setContentSize({720, 1280});
+    overlay->setTouchEnabled(true);
+    overlay->setSwallowTouches(true);
+    source->addChild(overlay, 100, "costumeUnlock");
+
+    auto trees = spine::SkeletonAnimation::createWithJsonFile("spine/loading.json", "spine/loading.atlas");
+    trees->setPosition(360, 640);
+    overlay->addChild(trees, 1);
+    auto close = trees->setAnimation(0, "show_1", false);
+    trees->setTrackCompleteListener(close, [overlay, trees, stage, slot](spTrackEntry *) {
+        overlay->scheduleOnce([overlay, trees, stage, slot](float) {
+            const std::string file = "dialog/Level8OpenDlg.csb";
+            auto beach = CSLoader::createNode(file);
+            overlay->addChild(beach);
+            auto penguin = spine::SkeletonAnimation::createWithJsonFile(
+                "spine/Level8OpenDlg.json", "spine/Level8OpenDlg.atlas");
+            beach->getChildByName("Node_1")->addChild(penguin);
+            int costume = slot - 2;
+            auto timeline = CSLoader::createTimeline(file);
+            beach->runAction(timeline);
+            timeline->play(StringUtils::format("open%d", costume), true);
+            auto reveal = trees->setAnimation(0, "show_2", false);
+            trees->setTrackCompleteListener(reveal, [trees](spTrackEntry *) { trees->setVisible(false); });
+            auto change = penguin->setAnimation(0, StringUtils::format("%d_huanzhuang", costume), false);
+            penguin->setTrackCompleteListener(change, [overlay, stage](spTrackEntry *) {
+                overlay->scheduleOnce([stage](float) {
+                    auto save = UserDefault::getInstance();
+                    int seen = save->getIntegerForKey("original.seenCostumes", 0);
+                    save->setIntegerForKey("original.seenCostumes", seen | (1 << gameUI::mapSlot(stage)));
+                    save->setIntegerForKey("original.pendingCostume", 0);
+                    save->flush();
+                    gameUI::go(MainMenuScene::world(stage, stage - 1));
+                }, .2f, "finishCostumeUnlock");
+            });
+        }, 0.f, "openCostumeBeach");
+    });
+    return true;
 }

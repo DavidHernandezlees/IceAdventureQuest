@@ -161,6 +161,7 @@ bool GameScene::start(int n) {
     _eventDispatcher->addEventListenerWithSceneGraphPriority(touch, this);
     auto key = EventListenerKeyboard::create();
     key->onKeyReleased = [this](EventKeyboard::KeyCode k, Event *) {
+        if (getChildByName("costumeUnlock")) return;
         if (k != EventKeyboard::KeyCode::KEY_ESCAPE && k != EventKeyboard::KeyCode::KEY_BACK)
             return;
         if (!busy && !modal)
@@ -173,6 +174,11 @@ bool GameScene::start(int n) {
         }
     };
     _eventDispatcher->addEventListenerWithSceneGraphPriority(key, this);
+    if (n >= 2 && n <= 7) {
+        auto textures = Director::getInstance()->getTextureCache();
+        textures->addImageAsync("spine/loading.webp", [](Texture2D *) {});
+        textures->addImageAsync("spine/Level8OpenDlg.webp", [](Texture2D *) {});
+    }
     scheduleUpdate();
     busy = true;
     cascade(0);
@@ -646,6 +652,7 @@ void GameScene::dialog(bool finished) {
     };
     const bool advancing = win && stage == gameUI::unlocked() && stage < gameUI::levelCount();
     auto map = [this, advancing] {
+        if (MainMenuScene::playCostumeUnlock(this)) return;
         gameUI::go(advancing ? MainMenuScene::world(stage+1,stage) : MainMenuScene::world(stage));
     };
     if (!finished) {
@@ -704,39 +711,51 @@ void GameScene::dialog(bool finished) {
             next->setTouchEnabled(true);
             return;
         }
+        if (MainMenuScene::playCostumeUnlock(this)) return;
         if (stage == gameUI::levelCount()) gameUI::go(MainMenuScene::world(stage));
         else gameUI::go(createStage(stage + 1));
     });
 }
 
 void GameScene::playVictoryRide(Node *results, int stars, int before, int bonus) {
-    // Only roleR has a unicycle. Keep the selected pet for play and the podium.
-    auto anchor = controls->getChildByName("pet_pos");
-    anchor->setVisible(false);
-    auto rider = gameUI::makePenguin(0);
-    gameUI::setPenguinHat(rider, market::wallet().hats[0]);
+    // GameScene.csb places the bonus actor at Node_1. Its Spine clips already
+    // animate the wheel, the turn into profile, and the entire entrance/exit.
+    auto layout = hud->getParent();
+    auto anchor = layout->getChildByName("Node_1");
+    const auto &wallet = market::wallet();
+    auto rider = gameUI::makePenguin(wallet.pet);
+    gameUI::setPenguinHat(rider, wallet.hats[wallet.pet]);
+    rider->setPosition(convertToNodeSpace(layout->convertToWorldSpace(anchor->getPosition())));
+    rider->setScale(.37f);
     addChild(rider, modal->getLocalZOrder() + 1);
-    rider->setPosition(convertToNodeSpace(anchor->convertToWorldSpace(Vec2::ZERO)));
-    rider->setScale(.39f);
-    modal->runAction(FadeTo::create(.35f, 158));
-    // The clip moves 646 units to the right. Leave space for the whole
-    // wheel and rider at both ends, above the booster tray.
-    rider->runAction(EaseSineInOut::create(Spawn::create(
-        MoveTo::create(.55f, Vec2(172, 252)), ScaleTo::create(.55f, .56f), nullptr)));
-    rider->setTimeScale(.72f);
-    auto ride = rider->setAnimation(0, "collect_out", false);
-    rider->setTrackCompleteListener(ride, [this, rider, results, stars, before, bonus](spTrackEntry *) {
-        // Wait for the last animation frame, then hand off outside the Spine update.
-        rider->runAction(Sequence::create(FadeOut::create(.2f), CallFunc::create(
-            [this, results, stars, before, bonus] {
-                controls->setVisible(false);
-                board->setVisible(false);
-                hud->setVisible(false);
-                modal->setOpacity(180);
-                results->setVisible(true);
-                gameUI::effect("Pop-Complete");
-                celebrate(results, stars);
-                showWinCoins(results, before, bonus);
-            }), RemoveSelf::create(), nullptr));
+    controls->setVisible(false);
+    gameUI::effect("Pop-BonusTime");
+
+    rider->setAnimation(0, "collect_show", false);
+    auto idle = rider->addAnimation(0, "collect_idle", false);
+    auto tally = static_cast<ui::Text *>(layout->getChildByName("lbl_coin"));
+    Vec2 tallyPosition = convertToNodeSpace(layout->convertToWorldSpace(tally->getPosition()));
+    tally->retain();
+    tally->removeFromParent();
+    addChild(tally, rider->getLocalZOrder() + 1);
+    tally->release();
+    tally->setPosition(tallyPosition);
+    rider->setTrackStartListener(idle, [tally, bonus](spTrackEntry *) {
+        tally->setString(std::to_string(bonus));
+        tally->setVisible(true);
+    });
+    auto exit = rider->addAnimation(0, "collect_out", false);
+    rider->setTrackStartListener(exit, [tally](spTrackEntry *) { tally->setVisible(false); });
+    rider->setTrackCompleteListener(exit, [this, rider, results, stars, before, bonus](spTrackEntry *) {
+        // Remove the actor after Spine finishes dispatching the event.
+        rider->runAction(Sequence::create(CallFunc::create([this, results, stars, before, bonus] {
+            board->setVisible(false);
+            hud->setVisible(false);
+            modal->setOpacity(180);
+            results->setVisible(true);
+            gameUI::effect("Pop-Complete");
+            celebrate(results, stars);
+            showWinCoins(results, before, bonus);
+        }), RemoveSelf::create(), nullptr));
     });
 }

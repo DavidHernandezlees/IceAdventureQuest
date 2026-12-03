@@ -9,6 +9,7 @@ class MapFeatures;
 class MainMenuScene : public cocos2d::Scene {
   public:
     CREATE_FUNC(MainMenuScene);
+    static bool playCostumeUnlock(cocos2d::Scene *source);
     static MainMenuScene *world(int stage, int previousStage = 0);
     bool init() override;
 
