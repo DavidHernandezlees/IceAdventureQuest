@@ -8,7 +8,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from catalog import Catalog
-from layout import SHAPES, SIDES, geometry, outline, snap_room, is_free, MIN_SIZE, MAX_SIZE, ROUTES, passages
+from layout import SIDES, geometry, outline, snap_room, is_free, MIN_SIZE, MAX_SIZE, ROUTES, passages
 
 VIEWS = ("iso", "top", "reverse", "ne", "sw")
 FINISHES = ("Snow Harbor", "Aurora Watch", "Sunset Trail", "Frozen River", "Snowy Pines")
@@ -112,7 +112,7 @@ class Studio:
             self.entry = deepcopy(rows[index])
         elif self.section == "rooms":
             top = max(rows, key=lambda r: r["layout"]["center"][1]+r["depth"]/2)
-            self.entry = dict(id=index, name="Playroom", width=6.2, depth=5.8, shape="Stepped bay",
+            self.entry = dict(id=index, name="Playroom", width=6.2, depth=5.8, shape="Rectangle",
                               mode="free", x=top["layout"]["center"][0],
                               y=top["layout"]["center"][1]+top["depth"]/2+3.4,
                               attach=top["id"], edge="north", offset=0, theme=0)
@@ -149,7 +149,6 @@ class Studio:
         if self.section == "rooms":
             for key, label in (("width","Width (m)"), ("depth","Depth (m)")):
                 row(label, key, e[key])
-            row("Floor shape", "shape", e["shape"], list(SHAPES))
             row("Placement", "mode", "Free position" if is_free(e) else "Attach to wall",
                 ["Free position","Attach to wall"])
             cx,cy=e.get("layout",{}).get("center",(e.get("x",0),e.get("y",0)))
@@ -231,7 +230,7 @@ class Studio:
         v = {k: var.get().strip() for k, var in self.vars.items()}
         e["name"] = v["name"]
         if self.section == "rooms":
-            e.update(width=float(v["width"]), depth=float(v["depth"]), shape=v["shape"],
+            e.update(width=float(v["width"]), depth=float(v["depth"]),
                      theme=FINISHES.index(v["theme"]))
             free = v["mode"]=="Free position"
             e.update(mode="free" if free else "attached",

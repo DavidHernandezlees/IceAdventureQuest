@@ -1,14 +1,6 @@
 """Build one floor plan for both the desktop preview and the Android game."""
 from math import isfinite
 
-# Each horizontal strip has bottom/top Y and left/right X limits at each end.
-# Fractions measure across the room's full bounding box, from its southwest corner.
-SHAPES = {
-    "Stepped bay": [(0,.31,.22,.78,.22,.78), (.31,1,0,1,0,1)],
-    "L-shaped": [(0,.43,0,.70,0,.70), (.43,1,0,1,0,1)],
-    "Octagonal": [(0,.24,.15,.85,0,1), (.24,.76,0,1,0,1), (.76,1,0,1,.15,.85)],
-    "T-shaped": [(0,.57,.15,.85,.15,.85), (.57,1,0,1,0,1)],
-}
 SIDES = ("north", "east", "south", "west")
 DOOR_WIDTH = 1.02
 MIN_SIZE, MAX_SIZE = .25, 100.
@@ -24,8 +16,8 @@ def check_range(value, low, high, label):
 
 def bands(room):
     w, d = room["width"], room["depth"]
-    return [[round((y-.5)*d,5) for y in row[:2]] + [round((x-.5)*w,5) for x in row[2:]]
-            for row in SHAPES[room["shape"]]]
+    x, y = round(w / 2, 5), round(d / 2, 5)
+    return [[-y, y, -x, x, -x, x]]
 
 def outline(strips):
     right, left = [], []
@@ -49,18 +41,17 @@ def wall_span(room, strips, side):
 
 def setup_legacy(rooms):
     # Preserve permanent IDs, names and sizes from hallway-era catalogs.
-    defaults = [("Stepped bay",-1,"north",0),("L-shaped",0,"north",2.7),
-                ("Octagonal",0,"east",-1.35),("T-shaped",2,"north",2.0)]
+    defaults = [(-1,"north",0),(0,"north",2.7),(0,"east",-1.35),(2,"north",2.0)]
     for i,r in enumerate(rooms):
         if "shape" in r:
             continue
         if i<4:
-            shape,parent,side,offset = defaults[i]
+            parent,side,offset = defaults[i]
         else:
             plan=geometry(rooms[:i])
             parent=max(range(i),key=lambda j: plan[j]["center"][1]+rooms[j]["depth"]/2)
-            shape,side,offset="Octagonal","north",0
-        r.update(shape=shape,attach=parent,edge=side,offset=offset)
+            side,offset="north",0
+        r.update(shape="Rectangle",attach=parent,edge=side,offset=offset)
         for key in ("bay","side"):
             r.pop(key,None)
         try:
@@ -71,12 +62,23 @@ def setup_legacy(rooms):
             parent=max(range(i),key=lambda j: plan[j]["center"][1]+rooms[j]["depth"]/2)
             r.update(attach=parent,edge="north",offset=0)
 
-def migrate_floor_shapes(rooms):
-    # Both shapes meet the four exterior walls at the same positions, so authored
-    # door offsets survive the change from the old bowed facade to a square bay.
-    for r in rooms:
-        if r.get("shape")=="Bow front":
-            r["shape"]="Stepped bay"
+def upgrade_catalog(data):
+    if data["version"] not in (1, 2, 3, 4):
+        return
+    rooms = data["rooms"]
+    if data["version"] == 1:
+        setup_legacy(rooms)
+    halls = data.setdefault("hallways", [])
+    # Older offsets were measured from the middle of a shortened wall segment.
+    # Keep the physical doorway in place when that wall grows to the full width.
+    for hall in halls:
+        for end in ("start", "end"):
+            room = rooms[hall[end]]
+            low, high = wall_span(room, room["layout"]["bands"], hall[end + "Wall"])
+            hall[end + "Shift"] = round(hall[end + "Shift"] + (low + high) / 2, 5)
+    for room in rooms:
+        room["shape"] = "Rectangle"
+    data["version"] = 5
 
 def geometry(rooms):
     """Resolve attachments, then reject overlap and narrow or obstructed doors."""
@@ -92,8 +94,10 @@ def geometry(rooms):
         if i in visiting:
             raise ValueError("These room connections form a loop. Choose a different neighbor.")
         r = rooms[i]
-        if r["shape"] not in SHAPES or r["edge"] not in SIDES or not isfinite(r["offset"]):
-            raise ValueError("Choose a room shape, a wall and a finite offset.")
+        if r["shape"] != "Rectangle":
+            raise ValueError("Each room must have a rectangular floor.")
+        if r["edge"] not in SIDES or not isfinite(r["offset"]):
+            raise ValueError("Choose a wall and a finite offset.")
         parent = r["attach"]
         if is_free(r):
             pos = (r.get("x",0.),r.get("y",0.))
@@ -288,8 +292,6 @@ if __name__=="__main__":
     from pathlib import Path
     import sys
     data=json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
-    setup_legacy(data["rooms"])
-    migrate_floor_shapes(data["rooms"])
+    upgrade_catalog(data)
     bake(data["rooms"],data.get("hallways",[]))
-    data["version"]=4
     print(json.dumps(data,ensure_ascii=True))

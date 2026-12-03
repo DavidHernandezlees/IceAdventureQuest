@@ -158,7 +158,9 @@ int main() {
     assert(ice::footprint(sofa).depth==bounds.width);
     ice::setRoomPosition(sofa,{30,-30,0},false);
     point=ice::roomPosition(sofa);
-    assert(point.x+ice::footprint(sofa).width/2<3 && point.y-ice::footprint(sofa).depth/2>-3);
+    const auto &den = ice::roomSpecs[0];
+    assert(std::abs(point.x + ice::footprint(sofa).width/2 - (den.width/2 - .06f)) < .001f);
+    assert(std::abs(point.y - ice::footprint(sofa).depth/2 + (den.depth/2 - .06f)) < .001f);
     ice::setRoomPosition(table,{1.5f,2.6f,0},false);
     assert(!ice::canPlace(floor,1)); // Door clearance.
     floor.pieces.emplace_back(ice::Art,510,430);
@@ -215,10 +217,12 @@ int main() {
             }
         }
     }
-    // The bedroom's missing southeast corner is garden space, not a drop target.
-    const ice::FloorBand lshape[]={{-3,0,-3,1,-3,1},{0,3,-3,3,-3,3}};
-    const ice::RoomSpec bedroomSpec{"Test L",6,6,0,0,0,lshape,2,nullptr,0};
-    assert(!ice::insideFloor(bedroomSpec,bedroomSpec.width*.45f,-bedroomSpec.depth*.4f));
+    for (const auto &room : ice::roomSpecs) {
+        for (int signX : {-1, 1}) for (int signY : {-1, 1}) {
+            assert(ice::insideFloor(room, signX * room.width * .499f, signY * room.depth * .499f));
+            assert(!ice::insideFloor(room, signX * room.width * .51f, signY * room.depth * .499f));
+        }
+    }
     // The old 16-slot v5 house gains the eight free Pine finishes on load.
     auto v5=v4;
     v5[1]='5';v5.pop_back();v5+=",[[1],[2],[3]]]";

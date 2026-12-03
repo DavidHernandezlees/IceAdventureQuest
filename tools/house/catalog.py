@@ -8,11 +8,11 @@ from pathlib import Path
 import re
 import tempfile
 
-from layout import bake, setup_legacy, migrate_floor_shapes
+from layout import bake, upgrade_catalog
 
 
 def validate(data):
-    if data.get("version") != 4:
+    if data.get("version") != 5:
         raise ValueError("Unsupported house catalog version.")
     for collection, minimum in (("rooms", 4), ("furniture", 24)):
         rows = data[collection]
@@ -100,15 +100,7 @@ class Catalog:
         self.path = self.project / "content" / "house.json"
         self.original = self.path.read_bytes()
         self.data = json.loads(self.original)
-        if self.data.get("version")==1:
-            setup_legacy(self.data["rooms"])
-            self.data["version"]=2
-        if self.data.get("version")==2:
-            self.data.setdefault("hallways",[])
-            self.data["version"]=3
-        if self.data.get("version")==3:
-            migrate_floor_shapes(self.data["rooms"])
-            self.data["version"]=4
+        upgrade_catalog(self.data)
         validate(self.data)
 
     def save(self, section, entry, images=None):

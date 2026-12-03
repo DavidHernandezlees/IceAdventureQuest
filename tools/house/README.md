@@ -10,7 +10,7 @@ Playhouse Studio is the offline desktop content editor for Ice Adventure Quest m
 
 ## Add a room
 
-Select **Rooms → Add new…**, then choose a straight-edged footprint, a winter wallpaper and the dimensions. The stepped bay, L-shaped, octagonal and T-shaped plans all have sharp corners. The five finishes use the harbor, aurora, sunset, river and pine-forest paintings from the puzzle stages. Width and depth are independent, from 0.25 to 100 metres. You can also drag the small square at the lower-right corner of the selected room's bounding box to resize it.
+Select **Rooms → Add new…**, then choose a winter wallpaper and set the width and depth of the rectangular room. The five finishes use the harbor, aurora, sunset, river and pine-forest paintings from the puzzle stages. Width and depth are independent, from 0.25 to 100 metres. You can also drag the small square at the lower-right corner of the selected room's bounding box to resize it.
 
 **Free position** uses the exact center X and Y in metres. X increases toward the right, Y toward the top. Negative coordinates, detached rooms, deliberate overlaps and multiple independent buildings are supported. Drag the selected room anywhere on the plan or type its coordinates. Select a covered room from the list. In the game's **House plan**, **Next room** brings each room to the front, including rooms hidden behind another.
 

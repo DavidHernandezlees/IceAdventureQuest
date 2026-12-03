@@ -6,14 +6,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools/house"))
-from layout import SIDES, geometry, setup_legacy, snap_room, passages, bake, migrate_floor_shapes
+from layout import SIDES, geometry, setup_legacy, snap_room, passages, bake, upgrade_catalog, outline
 
 class RoomLayoutTests(unittest.TestCase):
     def setUp(self):
         self.rooms = [
-            dict(id=0,name="Lounge",width=6,depth=6,shape="Stepped bay",attach=-1,edge="north",offset=0),
-            dict(id=1,name="Dining",width=6,depth=6,shape="Octagonal",attach=0,edge="east",offset=0),
-            dict(id=2,name="Study",width=6,depth=6,shape="T-shaped",attach=1,edge="north",offset=1),
+            dict(id=0,name="Lounge",width=6,depth=6,shape="Rectangle",attach=-1,edge="north",offset=0),
+            dict(id=1,name="Dining",width=6,depth=6,shape="Rectangle",attach=0,edge="east",offset=0),
+            dict(id=2,name="Study",width=6,depth=6,shape="Rectangle",attach=1,edge="north",offset=1),
         ]
 
     def test_shared_doors_follow_attached_rooms(self):
@@ -69,7 +69,7 @@ class RoomLayoutTests(unittest.TestCase):
         self.rooms=self.rooms[:2]
         self.rooms[1].update(mode="free",x=11,y=0)
         h=dict(id=0,name="Link",start=0,end=1,startWall="east",endWall="west",
-               startShift=-.93,endShift=0,width=1.2,route="Straight")
+               startShift=0,endShift=0,width=1.2,route="Straight")
         bake(self.rooms,[h])
         self.assertEqual(h["path"],[(3.,0.),(8.,0.)])
         self.rooms[1]["x"]=15
@@ -83,22 +83,29 @@ class RoomLayoutTests(unittest.TestCase):
         bake(self.rooms,[])
         self.assertFalse(any(r["layout"]["doors"] for r in self.rooms))
 
-    def test_bow_front_migration_keeps_hallway_ends_and_square_shoulders(self):
+    def test_shipped_rooms_have_four_full_sides(self):
         data=json.loads((ROOT/"content/house.json").read_text(encoding="utf-8"))
-        rooms=data["rooms"]
-        room=rooms[0]
-        room["shape"]="Bow front"
-        before=[(r["layout"]["center"],r["layout"]["doors"]) for r in rooms]
-        migrate_floor_shapes(rooms)
-        bake(rooms,data["hallways"])
-        self.assertEqual(room["shape"],"Stepped bay")
-        bands=room["layout"]["bands"]
-        self.assertEqual(len(bands),2)
-        for row in bands:
-            self.assertEqual(row[2:4],row[4:])
-        self.assertLess(bands[0][3]-bands[0][2],bands[1][3]-bands[1][2])
-        after=[(list(r["layout"]["center"]),r["layout"]["doors"]) for r in rooms]
-        self.assertEqual(before,after)
+        for room in data["rooms"]:
+            w, d = room["width"]/2, room["depth"]/2
+            self.assertEqual(room["shape"], "Rectangle")
+            self.assertEqual(set(outline(room["layout"]["bands"])),
+                             {(-w,-d), (w,-d), (w,d), (-w,d)})
+
+    def test_migration_retains_a_straight_hall_with_an_off_center_door(self):
+        rooms=deepcopy(self.rooms[:2])
+        rooms[0].update(shape="Stepped bay",layout={"bands":[[-3,-1,-2,2,-2,2],[-1,3,-3,3,-3,3]]})
+        rooms[1].update(shape="Octagonal",mode="free",x=11,y=0,
+                        layout={"bands":[[-3,-1,-2,2,-3,3],[-1,1,-3,3,-3,3],[1,3,-3,3,-2,2]]})
+        hall=dict(start=0,end=1,startWall="east",endWall="west",startShift=-1,endShift=0,
+                  width=1.2,route="Straight")
+        data=dict(version=4,rooms=rooms,hallways=[hall])
+        upgrade_catalog(data)
+        bake(rooms,[hall])
+        self.assertEqual(hall["path"],[(3,0),(8,0)])
+        self.assertEqual([r["shape"] for r in rooms],["Rectangle"]*2)
+        snapshot=deepcopy(data)
+        upgrade_catalog(data)
+        self.assertEqual(snapshot,data)
 
     def test_large_legacy_house(self):
         rooms=[dict(id=i,name=str(i),width=5.5+i*.2,depth=5.5+i*.3,bay=1,side="north") for i in range(10)]
