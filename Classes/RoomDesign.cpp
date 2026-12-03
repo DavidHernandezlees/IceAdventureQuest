@@ -257,10 +257,13 @@ void setRoomPosition(PlacedItem &p,RoomPoint q,bool leftWall,int id) {
     const auto &room=roomSpecs[id];
     const float front=frontLimit(room,f),back=(room.depth-.12f-f.depth)*.5f;
     const float v=ratio(q.y,front,back);
-    const auto span=floorCenters(room,f,front+v*(back-front));
+    p.y=int(std::lround(r.ymin+v*(r.ymax-r.ymin)));
+    // Use the saved row before mapping X. A one-pixel rounding difference can
+    // cross a square inside corner and change the available width immediately.
+    float savedY=front+ratio(p.y,r.ymin,r.ymax)*(back-front);
+    const auto span=floorCenters(room,f,savedY);
     const float u=ratio(q.x,span.low,span.high);
     p.x=int(std::lround(r.xmin+u*(r.xmax-r.xmin)));
-    p.y=int(std::lround(r.ymin+v*(r.ymax-r.ymin)));
     p.constrain();
 }
 void rotateItem(PlacedItem &p,int id) {

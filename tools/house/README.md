@@ -1,6 +1,6 @@
 # Playhouse Studio
 
-Playhouse Studio is the offline desktop content editor for Ice Adventure Quest maintainers. Players can furnish their own rooms inside the game. The desktop editor changes the catalog shipped in the next build.
+Playhouse Studio is the offline desktop content editor for Ice Adventure Quest maintainers. Players furnish their pet penguin’s home inside the game. The desktop editor changes the catalog shipped in the next build.
 
 ## Open the editor on Windows
 
@@ -10,7 +10,7 @@ Playhouse Studio is the offline desktop content editor for Ice Adventure Quest m
 
 ## Add a room
 
-Select **Rooms → Add new…**, then choose the floor shape, finish and dimensions. Width and depth are independent, from 0.25 to 100 metres. You can also drag the small square at the lower-right corner of the selected room's bounding box to resize it.
+Select **Rooms → Add new…**, then choose a straight-edged footprint, a winter wallpaper and the dimensions. The stepped bay, L-shaped, octagonal and T-shaped plans all have sharp corners. The five finishes use the harbor, aurora, sunset, river and pine-forest paintings from the puzzle stages. Width and depth are independent, from 0.25 to 100 metres. You can also drag the small square at the lower-right corner of the selected room's bounding box to resize it.
 
 **Free position** uses the exact center X and Y in metres. X increases toward the right, Y toward the top. Negative coordinates, detached rooms, deliberate overlaps and multiple independent buildings are supported. Drag the selected room anywhere on the plan or type its coordinates. Select a covered room from the list. In the game's **House plan**, **Next room** brings each room to the front, including rooms hidden behind another.
 
@@ -20,7 +20,7 @@ Select **Rooms → Add new…**, then choose the floor shape, finish and dimensi
 
 Select **Hallways → Add new…**. Choose the two rooms, a wall at each end, and a width. Door offsets are measured from the midpoint of the straight part of each wall. Positive offsets run east along north/south walls and north along east/west walls. The preview shows the passage and both door openings. **Automatic** finds a clear straight or bent route among the available options. **Straight** requires aligned, facing doors. **Horizontal first** and **Vertical first** choose the direction after leaving the first door. Width ranges from 1.02 to 10 metres and must fit both walls. Length follows the positions of the rooms. The route recalculates when a room moves.
 
-For a working example, select **Study passage**. It connects the dining room's north wall to the study's west wall. If a passage cannot clear a room or reach both doors, adjust the walls, offsets or room positions. **Delete hallway** removes just the passage and its doorways. Rooms can also share a doorway directly or stand alone.
+For a working example, select **Study passage**. It connects the fish kitchen’s north wall to the lookout’s west wall. If a passage cannot clear a room or reach both doors, adjust the walls, offsets or room positions. **Delete hallway** removes just the passage and its doorways. Rooms can also share a doorway directly or stand alone.
 
 Use the editor and game source from the same update. Earlier catalogs keep room IDs and furniture when opened. Save once, then rebuild. Furniture positions follow the new room outline, and a piece must fit the available floor before it can be placed.
 
@@ -46,4 +46,4 @@ Save the entry, review the changes to `content/house.json` and any new images in
 
 On Windows, build the playhouse preview with `gradlew.bat -PhousePreview :app:assembleDebug`. For an in-place update, Android requires the same signing key as the installed APK.
 
-To try a new entry on Android, open **Design → House plan** and tap the new room. Select **All furniture** to find a new piece, place it, turn it using **Rotate**, compare the two corner views, and reopen the room to verify its save.
+To try a new entry on Android, open **Pet home → House plan** and tap the new room. Select **All furniture** to find a new piece, place it, turn it using **Rotate**, compare the two corner views, and reopen the room to verify its save.

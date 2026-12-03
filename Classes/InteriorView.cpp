@@ -39,9 +39,11 @@ Vec2 floorFromScreen(Vec2 point,View view,int id) {
 int depth(const ice::PlacedItem &p,int id,View view) {
     if (ice::furnishings[p.kind].placement=='r') return 4;
     if (p.onWall()) return 6;
-    auto q=ice::roomPosition(p,id);
-    return 2000+int(std::round(110*(lens(view).rightY*q.x-lens(view).rightX*q.y)));
+    return floorDepth(ice::roomPosition(p,id),view);
 }
+}
+int floorDepth(ice::RoomPoint q,View view) {
+    return 2000+int(std::round(110*(lens(view).rightY*q.x-lens(view).rightX*q.y)));
 }
 int roomAt(Vec2 q,int foreground) {
     if(onFloor(q,View::Plan,foreground)) return foreground;

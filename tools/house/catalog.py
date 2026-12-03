@@ -1,4 +1,4 @@
-"""Offline dollhouse catalog. IDs and save-coordinate ranges are permanent."""
+"""Offline penguin home catalog. IDs and save-coordinate ranges are permanent."""
 from contextlib import contextmanager
 from hashlib import sha256
 import json
@@ -8,11 +8,11 @@ from pathlib import Path
 import re
 import tempfile
 
-from layout import bake, setup_legacy
+from layout import bake, setup_legacy, migrate_floor_shapes
 
 
 def validate(data):
-    if data.get("version") != 3:
+    if data.get("version") != 4:
         raise ValueError("Unsupported house catalog version.")
     for collection, minimum in (("rooms", 4), ("furniture", 24)):
         rows = data[collection]
@@ -106,6 +106,9 @@ class Catalog:
         if self.data.get("version")==2:
             self.data.setdefault("hallways",[])
             self.data["version"]=3
+        if self.data.get("version")==3:
+            migrate_floor_shapes(self.data["rooms"])
+            self.data["version"]=4
         validate(self.data)
 
     def save(self, section, entry, images=None):

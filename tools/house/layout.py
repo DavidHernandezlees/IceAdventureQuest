@@ -4,8 +4,7 @@ from math import isfinite
 # Each horizontal strip has bottom/top Y and left/right X limits at each end.
 # Fractions measure across the room's full bounding box, from its southwest corner.
 SHAPES = {
-    "Bow front": [(0,.07,.22,.78,.11,.89), (.07,.17,.11,.89,.035,.965),
-                  (.17,.31,.035,.965,0,1), (.31,1,0,1,0,1)],
+    "Stepped bay": [(0,.31,.22,.78,.22,.78), (.31,1,0,1,0,1)],
     "L-shaped": [(0,.43,0,.70,0,.70), (.43,1,0,1,0,1)],
     "Octagonal": [(0,.24,.15,.85,0,1), (.24,.76,0,1,0,1), (.76,1,0,1,.15,.85)],
     "T-shaped": [(0,.57,.15,.85,.15,.85), (.57,1,0,1,0,1)],
@@ -50,7 +49,7 @@ def wall_span(room, strips, side):
 
 def setup_legacy(rooms):
     # Preserve permanent IDs, names and sizes from hallway-era catalogs.
-    defaults = [("Bow front",-1,"north",0),("L-shaped",0,"north",2.7),
+    defaults = [("Stepped bay",-1,"north",0),("L-shaped",0,"north",2.7),
                 ("Octagonal",0,"east",-1.35),("T-shaped",2,"north",2.0)]
     for i,r in enumerate(rooms):
         if "shape" in r:
@@ -71,6 +70,13 @@ def setup_legacy(rooms):
             plan=geometry(rooms[:i])
             parent=max(range(i),key=lambda j: plan[j]["center"][1]+rooms[j]["depth"]/2)
             r.update(attach=parent,edge="north",offset=0)
+
+def migrate_floor_shapes(rooms):
+    # Both shapes meet the four exterior walls at the same positions, so authored
+    # door offsets survive the change from the old bowed facade to a square bay.
+    for r in rooms:
+        if r.get("shape")=="Bow front":
+            r["shape"]="Stepped bay"
 
 def geometry(rooms):
     """Resolve attachments, then reject overlap and narrow or obstructed doors."""
@@ -283,6 +289,7 @@ if __name__=="__main__":
     import sys
     data=json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
     setup_legacy(data["rooms"])
-    bake(data["rooms"])
-    data["version"]=2
+    migrate_floor_shapes(data["rooms"])
+    bake(data["rooms"],data.get("hallways",[]))
+    data["version"]=4
     print(json.dumps(data,ensure_ascii=True))

@@ -11,8 +11,8 @@ from catalog import Catalog
 from layout import SHAPES, SIDES, geometry, outline, snap_room, is_free, MIN_SIZE, MAX_SIZE, ROUTES, passages
 
 VIEWS = ("iso", "top", "reverse", "ne", "sw")
-FINISHES = ("Honey Cottage", "Lilac Loft", "Rose Garden", "Seaside Mint", "Orchard Green")
-COLORS = ("#f6cc89", "#c9b9eb", "#f6b5bf", "#8dcfca", "#b5d79e")
+FINISHES = ("Snow Harbor", "Aurora Watch", "Sunset Trail", "Frozen River", "Snowy Pines")
+COLORS = ("#91c8d2", "#979dce", "#e9aa8e", "#7bbcd2", "#a5bcb5")
 
 
 def read_picture(root, path):
@@ -112,7 +112,7 @@ class Studio:
             self.entry = deepcopy(rows[index])
         elif self.section == "rooms":
             top = max(rows, key=lambda r: r["layout"]["center"][1]+r["depth"]/2)
-            self.entry = dict(id=index, name="Playroom", width=6.2, depth=5.8, shape="Bow front",
+            self.entry = dict(id=index, name="Playroom", width=6.2, depth=5.8, shape="Stepped bay",
                               mode="free", x=top["layout"]["center"][0],
                               y=top["layout"]["center"][1]+top["depth"]/2+3.4,
                               attach=top["id"], edge="north", offset=0, theme=0)

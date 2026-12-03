@@ -2,6 +2,7 @@
 #include "InteriorView.h"
 #include "HouseShell.h"
 #include "Interface.h"
+#include "editor-support/spine/SkeletonAnimation.h"
 #include "RewardStore.h"
 #include <algorithm>
 #include <cmath>
@@ -52,7 +53,7 @@ ui::Widget *InteriorRoom::mapButton(const std::function<void()> &open) {
     ellipse(item,63,67,53,53,Color4F(1,.78f,.27f,1));
     ellipse(item,63,68,48,48,Color4F(.11f,.55f,.62f,1));
     ellipse(item,62,73,42,39,Color4F(.45f,.83f,.84f,1));
-    interior::thumbnail(item,0,0,{22,34,82,76});
+    interior::thumbnail(item,ice::PenguinPlush,0,{22,34,82,76});
     auto text=caption(item,tr("roomMap"),30,63,26,118);
     text->enableOutline(Color4B(73,44,31,255),3);
     return item;
@@ -196,6 +197,43 @@ void InteriorRoom::button(Rect box,const std::string &text,bool active,std::func
 void InteriorRoom::drawPiece(int i) {
     pieces.push_back(interior::piece(overview?planLayers[roomId]:scene,draft.pieces[i],view(),roomId,i==selected));
 }
+void InteriorRoom::showResident() {
+    if(!resident) {
+        const auto &wallet=market::wallet();
+        auto actor=gameUI::makePenguin(wallet.pet);
+        gameUI::setPenguinHat(actor,wallet.hats[wallet.pet]);
+        actor->setAnimation(0,"idle1",true);
+        actor->update(0);
+        auto box=actor->getBoundingBox();
+        const float scale=1.52f/std::max(1.f,box.size.height);
+        actor->setScale(scale);
+        actor->setPosition(-box.getMidX()*scale,-box.getMinY()*scale);
+        resident=Node::create();
+        ellipse(resident.get(),0,.015f,.42f,.13f,Color4F(.12f,.20f,.24f,.19f));
+        resident->addChild(actor,1);
+    }
+    const auto &room=ice::roomSpecs[roomId];
+    // Use the same door and furniture clearance rules as the penguin-sized plush.
+    // The resident is scenery and never uses a furniture slot in the player's save.
+    auto occupied=draft;
+    int index=int(occupied.pieces.size());
+    occupied.pieces.emplace_back(ice::PenguinPlush,360,112);
+    auto &probe=occupied.pieces.back();
+    float best=1e20f;
+    ice::RoomPoint at{0,-room.depth/2-.70f,0}; // Wait outside if the room is packed.
+    for(int row=0;row<7;++row) for(int col=0;col<7;++col) {
+        ice::setRoomPosition(probe,{(col-3)*room.width/8,(row-3)*room.depth/8,0},false,roomId);
+        if(!ice::canPlace(occupied,index,roomId)) continue;
+        auto q=ice::roomPosition(probe,roomId);
+        float dx=q.x-room.width*.16f,dy=q.y+room.depth*.22f;
+        float distance=dx*dx+dy*dy;
+        if(distance<best) {best=distance;at=q;}
+    }
+    auto camera=interior::lens(view());
+    resident->setScale(camera.scale(room));
+    resident->setPosition(interior::project(at.x,at.y,0,roomId,view()));
+    scene->addChild(resident.get(),interior::floorDepth(at,view()));
+}
 Vec2 InteriorRoom::scenePoint(Vec2 p) const {
     const auto &c=cameras[cameraIndex()];
     return {(p.x-c.x)/c.zoom,(p.y-floorY-c.y)/c.zoom};
@@ -210,6 +248,7 @@ void InteriorRoom::updateCamera() {
     if (zoomLabel) zoomLabel->setString(std::to_string(int(std::lround(c.zoom*100)))+"%");
 }
 void InteriorRoom::render() {
+    if(resident) resident->removeFromParentAndCleanup(false);
     for (auto &items:planPieces) items.clear();
     pieces.clear(); targets.clear(); zoomLabel=nullptr;scene=nullptr;removeAllChildren();
     if (page==Inventory) {showInventory();return;}
@@ -217,9 +256,7 @@ void InteriorRoom::render() {
     viewport->setContentSize({720,720});viewport->setPosition({0,floorY});
     viewport->setClippingType(ui::Layout::ClippingType::SCISSOR);viewport->setClippingEnabled(true);
     addChild(viewport);
-    auto field=LayerGradient::create(overview?Color4B(208,237,192,255):Color4B(255,239,209,255),
-        overview?Color4B(169,211,162,255):Color4B(239,200,157,255),Vec2(0,-1));
-    field->setContentSize({720,720});viewport->addChild(field,-1);
+    interior::winterScenery(viewport,overview);
     scene=Node::create();viewport->addChild(scene);updateCamera();
     interior::garden(scene,overview);
     if (overview) {
@@ -233,8 +270,8 @@ void InteriorRoom::render() {
                 planPieces[id].push_back(interior::piece(layer,p,interior::View::Plan,id,false));
         }
     } else {
-        ellipse(scene,360,182,265,68,Color4F(.20f,.30f,.29f,.09f));
         interior::shell(scene,draft.theme,{0,0,720,720},roomId,view());
+        showResident();
     }
     for (int i=0;i<int(draft.pieces.size());++i) drawPiece(i);
     if (overview) {

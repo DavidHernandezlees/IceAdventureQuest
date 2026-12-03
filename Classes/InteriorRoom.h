@@ -1,5 +1,6 @@
 #pragma once
 #include "RoomProjection.h"
+#include "base/CCRefPtr.h"
 #include "InteriorCamera.h"
 #include "ui/UILayout.h"
 #include <functional>
@@ -20,6 +21,7 @@ private:
     void render();
     const ice::RoomDesign &saved() const;
     void drawPiece(int index);
+    void showResident();
     void switchView();
     void showCatalog();
     void catalogTile(int index,cocos2d::Rect bounds,bool full);
@@ -63,6 +65,7 @@ private:
     ice::PlacedItem originalPiece{ice::Chair,360,112};
     std::string notice;
     cocos2d::Node *scene=nullptr;
+    cocos2d::RefPtr<cocos2d::Node> resident;
     std::vector<cocos2d::Node *> pieces;
     std::array<std::vector<cocos2d::Node *>,ice::houseRoomCount> planPieces;
     std::array<cocos2d::Node *,ice::houseRoomCount> planLayers{};

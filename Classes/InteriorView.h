@@ -5,6 +5,7 @@
 
 namespace interior {
 cocos2d::Rect planRoom(int room);
+int floorDepth(ice::RoomPoint point,View view);
 int roomAt(cocos2d::Vec2 point,int foreground);
 cocos2d::Vec2 position(const ice::PlacedItem &piece, View view, int room);
 void positionAt(ice::PlacedItem &piece, cocos2d::Vec2 point, View view, int room);

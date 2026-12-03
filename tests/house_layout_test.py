@@ -6,12 +6,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools/house"))
-from layout import SIDES, geometry, setup_legacy, snap_room, passages, bake
+from layout import SIDES, geometry, setup_legacy, snap_room, passages, bake, migrate_floor_shapes
 
 class RoomLayoutTests(unittest.TestCase):
     def setUp(self):
         self.rooms = [
-            dict(id=0,name="Lounge",width=6,depth=6,shape="Bow front",attach=-1,edge="north",offset=0),
+            dict(id=0,name="Lounge",width=6,depth=6,shape="Stepped bay",attach=-1,edge="north",offset=0),
             dict(id=1,name="Dining",width=6,depth=6,shape="Octagonal",attach=0,edge="east",offset=0),
             dict(id=2,name="Study",width=6,depth=6,shape="T-shaped",attach=1,edge="north",offset=1),
         ]
@@ -82,6 +82,23 @@ class RoomLayoutTests(unittest.TestCase):
             bake(self.rooms+[blocking],[h])
         bake(self.rooms,[])
         self.assertFalse(any(r["layout"]["doors"] for r in self.rooms))
+
+    def test_bow_front_migration_keeps_hallway_ends_and_square_shoulders(self):
+        data=json.loads((ROOT/"content/house.json").read_text(encoding="utf-8"))
+        rooms=data["rooms"]
+        room=rooms[0]
+        room["shape"]="Bow front"
+        before=[(r["layout"]["center"],r["layout"]["doors"]) for r in rooms]
+        migrate_floor_shapes(rooms)
+        bake(rooms,data["hallways"])
+        self.assertEqual(room["shape"],"Stepped bay")
+        bands=room["layout"]["bands"]
+        self.assertEqual(len(bands),2)
+        for row in bands:
+            self.assertEqual(row[2:4],row[4:])
+        self.assertLess(bands[0][3]-bands[0][2],bands[1][3]-bands[1][2])
+        after=[(list(r["layout"]["center"]),r["layout"]["doors"]) for r in rooms]
+        self.assertEqual(before,after)
 
     def test_large_legacy_house(self):
         rooms=[dict(id=i,name=str(i),width=5.5+i*.2,depth=5.5+i*.3,bay=1,side="north") for i in range(10)]
