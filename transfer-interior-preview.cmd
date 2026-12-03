@@ -6,6 +6,10 @@ if /i "%~1"=="/bonus" (
     set "OLD=com.iceadventurequest.frosttrail.chalet"
     set "NEW=com.iceadventurequest.frosttrail.chalet.bonus"
 )
+if /i "%~1"=="/stars" (
+    set "OLD=com.iceadventurequest.frosttrail.chalet.bonus"
+    set "NEW=com.iceadventurequest.frosttrail.chalet.stars"
+)
 set "ADB=adb"
 where adb.exe >nul 2>nul && goto locate
 if defined ANDROID_HOME if exist "%ANDROID_HOME%\platform-tools\adb.exe" set "ADB=%ANDROID_HOME%\platform-tools\adb.exe"

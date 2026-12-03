@@ -25,8 +25,8 @@ android {
         applicationId 'com.iceadventurequest.frosttrail'
         minSdk 23
         targetSdk 28
-        versionCode 23
-        versionName '1.9.7'
+        versionCode 24
+        versionName '1.9.8'
         manifestPlaceholders = [adsAppId: adsApp ?: sampleApp, gameLabel: 'Ice Adventure Quest 2021']
         buildConfigField 'String', 'BILLING_KEY', groovy.json.JsonOutput.toJson(storeKey)
         buildConfigField 'String', 'VIDEO_UNIT', groovy.json.JsonOutput.toJson(adsApp ? adsUnit : '')
@@ -39,7 +39,10 @@ android {
         debug {
             manifestPlaceholders = [adsAppId: sampleApp]
             buildConfigField 'String', 'VIDEO_UNIT', '"ca-app-pub-3940256099942544/5224354917"'
-            if (project.hasProperty('bonusPreview')) {
+            if (project.hasProperty('starsPreview')) {
+                applicationIdSuffix '.chalet.stars'
+                manifestPlaceholders.gameLabel = 'Ice Adventure Quest - Stars & Boosters'
+            } else if (project.hasProperty('bonusPreview')) {
                 applicationIdSuffix '.chalet.bonus'
                 manifestPlaceholders.gameLabel = 'Ice Adventure Quest - Rocket Preview'
             }

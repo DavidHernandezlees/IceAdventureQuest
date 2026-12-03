@@ -4,6 +4,7 @@
 #include "Puzzle.h"
 #include "OriginalLevel.h"
 #include <cassert>
+#include <algorithm>
 #include <fstream>
 #include <ctime>
 #include <cmath>
@@ -17,6 +18,12 @@ int main() {
     t.tm_mday=10; t.tm_isdst=-1;
     assert(ice::localDay(std::mktime(&t))==march9+1);
     ice::Rewards r;
+    assert((r.boosters == std::array<int,4>{{3,1,3,1}}));
+    assert(r.spendBooster(1) && !r.spendBooster(1));
+    unsigned depletedRevision = 0;
+    ice::Rewards depleted;
+    assert(depleted.decode(r.encode(1), depletedRevision) && depleted.boosters[1] == 0);
+    r.boosters.fill(0); // Start the following reward transactions with empty inventory.
     for (int i=0; i<7; ++i) {
         assert(r.nextDay(10+i)==i);
         assert(r.claim(10+i));
@@ -324,10 +331,25 @@ int main() {
         int target=-1;
         for(int i=0;i<int(board.pieces.size());++i)
             if(board.playable(i) && board.pieces[i].color>0 && !board.locked(i)) {target=i;break;}
+        if (item == 0) {
+            board.cage[target] = 1;
+            assert(!board.canTargetBooster(1,target) && board.canTargetBooster(0,target));
+        }
+        auto beforePieces = board.pieces;
         int moves=board.moves;
         assert(!board.targetBooster(item,-1) && board.targetBooster(item,target));
         auto wave=board.resolve(0);
         assert(!wave.hit.empty() && board.moves==moves);
-        if(item) assert(wave.fired && wave.hit.size()>1);
+        if (item == 0) assert(board.cage[target] == 0);
+        if (item) assert(wave.fired && wave.hit.size()>1);
+        for (int cell = 0; cell < int(beforePieces.size()); ++cell) {
+            if (!board.playable(cell)) continue;
+            bool hit = std::find(wave.hit.begin(), wave.hit.end(), cell) != wave.hit.end();
+            if (item == 1 && (cell % board.width == target % board.width ||
+                              cell / board.width == target / board.width)) assert(hit);
+            if (item == 2 && std::abs(cell % board.width - target % board.width) <= 1 &&
+                             std::abs(cell / board.width - target / board.width) <= 1) assert(hit);
+            if (item == 3 && beforePieces[cell].color == beforePieces[target].color) assert(hit);
+        }
     }
 }

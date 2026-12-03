@@ -117,6 +117,7 @@ class Puzzle {
     void collectDrops(Wave &wave);
     bool resolving = false;
     int boosterTarget = -1;
+    bool crossBooster = false;
     enum class VictoryPhase { Waiting, Detonate, Settle, Charge, Impact, Finished };
     VictoryPhase victory = VictoryPhase::Waiting;
     int victoryDepth = 0, impactCell = -1;

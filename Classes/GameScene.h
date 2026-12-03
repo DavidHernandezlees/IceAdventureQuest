@@ -11,6 +11,13 @@ class GameScene : public cocos2d::Scene {
   private:
     bool start(int stage);
     void refresh();
+    void initScoreMeter();
+    void updateScoreMeter(int score);
+    void chooseBooster(int index);
+    void showBoosterRefill(int index);
+    cocos2d::DrawNode *scoreMask = nullptr;
+    cocos2d::Label *boosterHint = nullptr;
+    int visibleStars = -1, meterScore = -1;
     void drawPieces();
     cocos2d::Node *drawPiece(int index);
     void swapTiles(int a, int b);

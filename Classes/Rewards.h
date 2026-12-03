@@ -21,7 +21,7 @@ int smileGoal(int level);
 struct Rewards {
     int gold = 1000, day = -1, streak = 0;
     std::int64_t videoTime = 0;
-    std::array<int, 4> boosters{};
+    std::array<int, 4> boosters{{3, 1, 3, 1}};
     int food = 3, soap = 3, pet = 0, level = 1, smiles = 0;
     std::array<int, 5> hats{};
     int bundles = 0, starChests = 0;

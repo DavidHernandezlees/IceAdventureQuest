@@ -47,6 +47,7 @@ bool GameScene::start(int n) {
     layout->getChildByName("btn_skip")->setVisible(false);
     layout->getChildByName("lbl_coin")->setVisible(false);
     hud = layout->getChildByName("top_bar");
+    initScoreMeter();
     displayedGoals = game->objectives;
     // The CSB reserves two rows even for a single objective. Center the
     // icon/count pairs together in the left panel, clear of the moves dial.
@@ -75,13 +76,14 @@ bool GameScene::start(int n) {
         static_cast<Sprite *>(button->getChildByName("icon"))->setSpriteFrame(
             std::string("images/plist/img_atlas2/")+icons[i]);
         button->getChildByName("Image_1")->setVisible(false);
-        button->addClickEventListener([this,i](Ref *) {
-            if (busy || modal || game->tutorial() || !market::wallet().boosters[i]) return;
-            booster = booster==i ? -1 : i;
-            select(-1);
-            refresh();
-        });
+        auto count = button->getChildByName("lbl_count");
+        auto badge = button->getChildByName("count_bg");
+        badge->setPosition(count->getPosition());
+        badge->setVisible(true);
+        button->addClickEventListener([this,i](Ref *) { chooseBooster(i); });
     }
+    boosterHint = gameUI::label(controls, "", 24, 360, 190);
+    boosterHint->enableOutline(Color4B(20, 41, 83, 255), 3);
     auto pause = static_cast<ui::Button *>(controls->getChildByName("btn_setting"));
     pause->addClickEventListener([this](Ref *) { if (!busy && !modal) dialog(false); });
 
@@ -118,10 +120,12 @@ bool GameScene::start(int n) {
         touchStart = t->getLocation();
         if (guide && game->tutorial() && !game->tutorial()->guided) {
             game->dismissTutorial();
+            refresh();
             showTutorial();
             return false;
         }
         touched = cellAt(touchStart);
+        if (booster >= 0) return game->canTargetBooster(booster, touched);
         return game->playable(touched) && !game->locked(touched) && !game->pieces[touched].fixed();
     };
     touch->onTouchEnded = [this](Touch *t, Event *) {
@@ -133,6 +137,10 @@ bool GameScene::start(int n) {
             if (cellAt(t->getLocation())!=index || !game->canTargetBooster(item,index)) return;
             if (market::change([item](ice::Rewards &r){return r.spendBooster(item);}) &&
                 game->targetBooster(item,index)) {
+                gameUI::effect("Change-Item");
+                playBoardEffect("effect/use_booster.csb", index, 2);
+                if (item == 1) playBoardEffect(StringUtils::format("effect/explode_vert_new_%d.csb",
+                    game->pieces[index].color - 1), index, 1);
                 booster=-1;
                 busy=true;
                 cascade(0);
@@ -186,7 +194,7 @@ bool GameScene::start(int n) {
 }
 void GameScene::update(float dt) {
     if (modal || waitingForGoals || game->moves == 0) return;
-    if (!busy && !guide && selected < 0) {
+    if (!busy && !guide && selected < 0 && booster < 0) {
         idle += dt;
         if (idle >= 5.f) { idle = 0; hint(); }
     }
@@ -290,7 +298,7 @@ void fitValue(Node *text, float width) {
     }
 }
 
-void celebrate(Node *layout, int stars) {
+void celebrate(Node *layout, Node *hud, int stars) {
     auto ribbons = spine::SkeletonAnimation::createWithJsonFile(
         "spine/GameWinDlg.json", "spine/GameWinDlg.atlas");
     layout->getChildByName("Node_1")->addChild(ribbons);
@@ -309,7 +317,22 @@ void celebrate(Node *layout, int stars) {
         if (i > stars) continue;
         const float scale = star->getScale();
         star->setScale(0);
-        star->runAction(Sequence::create(DelayTime::create(.15f * (i - 1)),
+        auto marker = hud->getChildByName(StringUtils::format("star_done%d", i));
+        Vec2 start = layout->convertToNodeSpace(marker->getParent()->convertToWorldSpace(marker->getPosition()));
+        Vec2 end = star->getPosition();
+        auto flight = gameUI::picture(layout, "Icon_star_gold2.png", start.x, start.y, 46);
+        float delay = .16f * (i - 1);
+        if (flight) {
+            flight->setLocalZOrder(20);
+            ccBezierConfig path;
+            path.controlPoint_1 = start + Vec2(0, -100);
+            path.controlPoint_2 = end + Vec2(0, 90);
+            path.endPosition = end;
+            flight->runAction(Sequence::create(DelayTime::create(delay),
+                EaseSineInOut::create(BezierTo::create(.46f, path)), RemoveSelf::create(), nullptr));
+        }
+        star->runAction(Sequence::create(DelayTime::create(delay + .46f),
+            CallFunc::create([i] { gameUI::effect("Star-Rating" + std::to_string(i)); }),
             EaseBackOut::create(ScaleTo::create(.32f, scale)), nullptr));
     }
 }
@@ -383,26 +406,125 @@ void drawTargets(Node *box, const std::vector<icequest::Target> &goals) {
     }
 }
 }
+void GameScene::initScoreMeter() {
+    auto bar = hud->getChildByName("score_bar");
+    auto fill = bar->getChildByName("sprite");
+    scoreMask = DrawNode::create();
+    auto clip = ClippingNode::create(scoreMask);
+    bar->addChild(clip, fill->getLocalZOrder());
+    fill->retain();
+    fill->removeFromParent();
+    clip->addChild(fill);
+    fill->release();
+    for (int i = 1; i <= 3; ++i) {
+        auto gray = hud->getChildByName("star_undone" + std::to_string(i));
+        auto gold = hud->getChildByName("star_done" + std::to_string(i));
+        gold->setPosition(gray->getPosition());
+        gray->setScale(.51f);
+        gold->setScale(.54f);
+    }
+}
+
+void GameScene::updateScoreMeter(int score) {
+    if (score == meterScore) return;
+    meterScore = score;
+    const auto &thresholds = gameUI::levelAt(stage).originalStars;
+    int earned = icequest::starsForScore(score, thresholds);
+    // Angles on the original arc, starting at its upper-left tip and passing
+    // each of the three star sockets in the authored HUD.
+    const float angle[] = {132.f, 185.f, 233.f, 315.f};
+    float stop = angle[earned];
+    if (earned < 3) {
+        int previous = earned ? thresholds[earned - 1] : 0;
+        float part = std::max(0.f, float(score - previous) / std::max(1, thresholds[earned] - previous));
+        stop += (angle[earned + 1] - stop) * part;
+    }
+    scoreMask->clear();
+    if (earned == 3) scoreMask->drawSolidRect(Vec2(-120,-120), Vec2(120,120), Color4F::WHITE);
+    else for (float from = angle[0]; from < stop; from += 7.f) {
+        float to = std::min(from + 7.f, stop);
+        scoreMask->drawTriangle(Vec2::ZERO, Vec2::forAngle(CC_DEGREES_TO_RADIANS(from)) * 120.f,
+            Vec2::forAngle(CC_DEGREES_TO_RADIANS(to)) * 120.f, Color4F::WHITE);
+    }
+    for (int i = 1; i <= 3; ++i) {
+        auto gold = hud->getChildByName("star_done" + std::to_string(i));
+        gold->setVisible(i <= earned);
+        if (visibleStars >= 0 && i > visibleStars && i <= earned) {
+            gold->stopAllActions();
+            gold->setScale(.18f);
+            gold->runAction(EaseBackOut::create(ScaleTo::create(.36f, .54f)));
+        }
+    }
+    if (visibleStars >= 0 && earned > visibleStars) gameUI::effect("Show-Star");
+    visibleStars = earned;
+}
+
+void GameScene::chooseBooster(int item) {
+    if (busy || modal || game->tutorial()) return;
+    idle = 0;
+    select(-1);
+    if (market::wallet().boosters[item] == 0) {
+        booster = -1;
+        refresh();
+        showBoosterRefill(item);
+        return;
+    }
+    booster = booster == item ? -1 : item;
+    gameUI::effect("Click-Button");
+    refresh();
+}
+
+void GameScene::showBoosterRefill(int item) {
+    const char *names[] = {"hammer", "stripe", "bomb", "rainbow"};
+    const char *tips[] = {"hammerHint", "stripeHint", "bombHint", "rainbowHint"};
+    const char *icons[] = {"Item_1_1.png", "Item_2_1.png", "Item_4_1.png", "Item_3_1.png"};
+    finishedDialog = false;
+    modal = LayerColor::create(Color4B(7,22,46,180), 720, 1280);
+    addChild(modal, 10);
+    auto panel = CSLoader::createNode("dialog/BoosterBuyDlg.csb");
+    modal->addChild(panel);
+    caption(panel, "Text_10", gameUI::tr(names[item]));
+    auto example = static_cast<Sprite *>(panel->getChildByName("pic_explain"));
+    example->setSpriteFrame(std::string("images/plist/img_atlas2/") + icons[item]);
+    auto buy = static_cast<ui::Button *>(panel->getChildByName("btn_buy"));
+    caption(buy, "lbl_price", std::to_string(ice::boosterPrice));
+    caption(panel, "lbl_totalGold", std::to_string(market::wallet().gold));
+    bool affordable = market::wallet().gold >= ice::boosterPrice;
+    caption(panel, "lbl_explain", gameUI::tr(affordable ? tips[item] : "lowGold"));
+    buy->setEnabled(affordable);
+    auto close = [this] {
+        modal->removeFromParent();
+        modal = nullptr;
+        refresh();
+    };
+    static_cast<ui::Button *>(panel->getChildByName("btn_close"))->addClickEventListener([close](Ref *) { close(); });
+    buy->addClickEventListener([this, item, close, panel](Ref *) {
+        if (!market::change([item](ice::Rewards &r) { return r.buy(item + 2); })) {
+            caption(panel, "lbl_explain", gameUI::tr("saveError"));
+            return;
+        }
+        booster = item;
+        close();
+    });
+}
+
 void GameScene::refresh() {
     for(int i=0;i<4;++i) {
         auto slot=controls->getChildByName(StringUtils::format("booster%d",i+1));
         int count=market::wallet().boosters[i];
-        slot->setVisible(count>0 && !game->tutorial());
+        slot->setVisible(true);
         auto b=slot->getChildByName("btn");
         b->getChildByName("selected")->setVisible(booster==i);
+        b->getChildByName("icon")->setOpacity(game->tutorial() ? 154 : 255);
         static_cast<ui::TextBMFont *>(b->getChildByName("lbl_count"))->setString(std::to_string(count));
     }
     caption(hud, "lbl_move", std::to_string(game->moves));
     caption(hud, "lbl_score", std::to_string(game->score));
     caption(hud, "lbl_level", gameUI::tr("level") + " " + gameUI::stageLabel(stage));
     caption(hud, "Text_3", gameUI::tr("score"));
-    const auto &level = gameUI::levelAt(stage);
-    for (int i = 1; i <= 3; ++i) {
-        auto gray = hud->getChildByName(StringUtils::format("star_undone%d", i));
-        auto goldStar = hud->getChildByName(StringUtils::format("star_done%d", i));
-        goldStar->setPosition(gray->getPosition());
-        goldStar->setVisible(game->score >= level.originalStars[i - 1]);
-    }
+    const char *tips[] = {"hammerHint", "stripeHint", "bombHint", "rainbowHint"};
+    boosterHint->setString(booster >= 0 ? gameUI::tr(tips[booster]) : "");
+    updateScoreMeter(game->score);
     drawTargets(hud->getChildByName("TargetNodeBox"), displayedGoals);
 }
 void GameScene::showTutorial() {
@@ -413,7 +535,7 @@ void GameScene::showTutorial() {
     addChild(guide, 3);
     auto panel = guide->getChildByName("label_bg");
     auto skip = static_cast<ui::Button *>(panel->getChildByName("btn_skip"));
-    skip->addClickEventListener([this](Ref *) { game->dismissTutorial(); showTutorial(); });
+    skip->addClickEventListener([this](Ref *) { game->dismissTutorial(); refresh(); showTutorial(); });
     panel->getChildByName("tutor_icon_1")->setVisible(true);
     caption(panel, "label", gameUI::tr(step->text));
     caption(skip, "Text_3", gameUI::tr("skip"));
@@ -772,7 +894,7 @@ void GameScene::playVictoryRide(Node *results, int stars, int before, int bonus)
                 modal->setOpacity(180);
                 results->setVisible(true);
                 gameUI::effect("Pop-Complete");
-                celebrate(results, stars);
+                celebrate(results, hud, stars);
                 showWinCoins(results, before, bonus);
             }), RemoveSelf::create(), nullptr));
         });
@@ -808,14 +930,15 @@ void GameScene::advanceVictory(const std::function<void()> &finish) {
     path.controlPoint_2 = dst + Vec2(0, 105);
     path.endPosition = dst;
     for (int i = 0; i < 3; ++i) {
-        auto spark = gameUI::picture(effects, "star_bonus.png", src.x, src.y, cell*(.15f + .12f*i));
+        auto spark = gameUI::picture(effects, "Icon_star_gold2.png", src.x, src.y, cell*(.22f + .18f*i));
         if (!spark) continue;
+        spark->setLocalZOrder(5);
         spark->setOpacity(115 + i*70);
         spark->runAction(Sequence::create(DelayTime::create(.018f*(2-i)),
-            EaseSineIn::create(BezierTo::create(.18f, path)), RemoveSelf::create(), nullptr));
+            EaseSineInOut::create(BezierTo::create(.36f, path)), RemoveSelf::create(), nullptr));
     }
     int target = step.cell;
-    runAction(Sequence::create(DelayTime::create(.21f), CallFunc::create([this, target] {
+    runAction(Sequence::create(DelayTime::create(.40f), CallFunc::create([this, target] {
         sprites[target]->removeFromParent();
         sprites[target] = drawPiece(target);
         playBoardEffect("effect/convert_special.csb", target, 1);

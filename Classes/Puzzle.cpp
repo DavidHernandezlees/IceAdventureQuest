@@ -142,13 +142,18 @@ std::vector<Puzzle::Group> Puzzle::groups() const {
     return out;
 }
 bool Puzzle::canTargetBooster(int item, int index) const {
-    return item>=0 && item<4 && playable(index) && !resolving && !tutorial() && boosterTarget<0 &&
-        pieces[index].power==Power::Plain && pieces[index].color>0 && !locked(index);
+    if (item < 0 || item > 3 || !playable(index) || resolving || tutorial() ||
+        boosterTarget >= 0 || moves <= 0 || won()) return false;
+    const Piece &target = pieces[index];
+    if (item == 0)
+        return locked(index) || (target.occupied() && target.power != Power::Stone && target.power != Power::Drop);
+    return !locked(index) && target.power == Power::Plain && target.color > 0;
 }
 bool Puzzle::targetBooster(int item, int index) {
     if (!canTargetBooster(item,index)) return false;
     const Power powers[]={Power::Plain,Power::Row,Power::Bomb,Power::Rainbow};
-    pieces[index].power=powers[item];
+    if (item != 0) pieces[index].power=powers[item];
+    crossBooster = item == 1;
     boosterTarget=index;
     return true;
 }
@@ -165,6 +170,10 @@ Wave Puzzle::resolve(int depth) {
     };
     if (boosterTarget>=0) {
         hit(boosterTarget);
+        if (crossBooster) {
+            for (int i = boosterTarget % width; i < int(pieces.size()); i += width) hit(i);
+            crossBooster = false;
+        }
         boosterTarget=-1;
     }
     std::vector<std::pair<int, Piece>> created;
