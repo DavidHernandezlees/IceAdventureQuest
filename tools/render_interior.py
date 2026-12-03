@@ -25,8 +25,8 @@ def reset():
     s.render.image_settings.file_format='PNG'
     s.world=bpy.data.worlds.new('Daylight'); s.world.use_nodes=True
     s.world.node_tree.nodes['Background'].inputs[0].default_value=(.80,.87,1,1)
-    s.world.node_tree.nodes['Background'].inputs[1].default_value=.55
-    s.view_settings.view_transform='AgX'
+    s.world.node_tree.nodes['Background'].inputs[1].default_value=.78
+    s.view_settings.view_transform='Standard'
     return s
 
 def color(h):
@@ -44,7 +44,7 @@ def material(name,h,rough=.52,metal=0,grain=None):
         n.inputs['Detail'].default_value=3
         nt.links.new(vec.outputs[0],n.inputs['Vector'])
         palette=nt.nodes.new('ShaderNodeValToRGB')
-        for e,f in zip(palette.color_ramp.elements,[.68,1.22]):e.color=tuple(min(1,x*f) for x in color(h)[:3])+(1,)
+        for e,f in zip(palette.color_ramp.elements,[.87,1.09]):e.color=tuple(min(1,x*f) for x in color(h)[:3])+(1,)
         nt.links.new(n.outputs['Fac'],palette.inputs[0]);nt.links.new(palette.outputs[0],shader.inputs['Base Color'])
         bump=nt.nodes.new('ShaderNodeBump');bump.inputs['Strength'].default_value=.15;bump.inputs['Distance'].default_value=.018
         nt.links.new(n.outputs['Fac'],bump.inputs['Height']);nt.links.new(bump.outputs[0],shader.inputs['Normal'])
@@ -124,10 +124,14 @@ def expedition(k):
         for j in range(5):box(0,(j-2)*.16,.45,1.77,.148,.09,wood,.035)
         box(-.15,0,.52,.88,.76,.07,fabric,.03);flake(-.15,0,.56,.23,ivory)
         roll=cyl(.55,.02,.61,.13,.13,.69,accent);roll.rotation_euler.x=pi/2
-    elif k==17: # Glacial lantern on a stepped brass plinth.
-        cyl(0,0,.075,.32,.29,.15,wood,8);cyl(0,0,.18,.24,.18,.10,brass,8)
-        for x,y,h,r,t in [(-.14,.02,.71,.105,-.18),(0,.08,1.28,.142,0),(.13,-.07,.83,.112,.22)]:
-            crystal(x,y,.21,h,r,ice if t else jewel,t)
+    elif k==17: # A mushroom night light with a painted wooden stem.
+        cyl(0,0,.07,.27,.26,.14,wood);ball(0,0,.44,.18,.17,.38,ivory)
+        cap=ball(0,0,.80,.40,.39,.25,fabric)
+        for j in range(8):
+            a=j*pi/4
+            ball(.275*cos(a),.263*sin(a),.956,.067,.063,.037,ivory)
+        for x in (-.065,.065):ball(x,-.156,.49,.022,.017,.031,metal)
+        smile(0,-.172,.408,.105)
     elif k==18: penguin(0,0,0,1.0)
     elif k==19: # Wrapped chest with a brass clasp and two bow loops.
         box(0,0,.36,1.13,.73,.69,fabric,.09);box(0,0,.71,1.18,.77,.17,accent,.06)
@@ -160,17 +164,36 @@ def expedition(k):
             cyl(0,0,z,r,.018,h,leaf,11);cyl(0,0,z+h*.14,r*.73,.012,h*.74,ivory,11)
             for n in range(4):
                 a=n*pi/2+j*.72;ball(.73*r*cos(a),.73*r*sin(a),z-h*.22,.046,.046,.05,accent)
-    elif k==23: # Open-front reading alcove made from staggered ice blocks.
-        cyl(0,0,.068,.86,.86,.136,ice,32)
-        for j,(r,z) in enumerate(((.77,.23),(.72,.48),(.55,.72),(.33,.91))):
-            for i in range(12):
-                a=2*pi*(i+.5*(j%2))/12
-                if j<3 and sin(a)<-.63:continue
-                part=box(r*cos(a),r*sin(a),z,r*.55,.228,.25,ivory if (i+j)%3 else ice,.044)
-                part.rotation_euler.z=a+pi/2
-        ball(0,0,1.02,.37,.36,.13,ivory)
-        box(0,-.34,.20,.88,.62,.16,fabric,.09);ball(-.22,-.18,.35,.15,.15,.13,accent)
+    elif k==23: # Stitched play tent on wooden A frames.
+        for y in (-.68,.68):
+            for x in (-.81,.81):
+                rod((x,y,.02),(-x*.11,y,1.48),.045,wood)
+        rod((0,-.78,1.34),(0,.78,1.34),.047,wood)
+        for sign in (-1,1):
+            for j,m in enumerate((fabric,ivory,accent,ivory,fabric)):
+                y0=-.65+j*.26
+                panel_face([(sign*.79,y0,.11),(0,y0,1.34),(0,y0+.26,1.34),(sign*.79,y0+.26,.11)],m,'striped canvas')
+        panel_face([(-.77,.64,.12),(0,.64,1.33),(.77,.64,.12)],accent,'tent liner')
+        box(0,0,.09,1.55,1.43,.13,fabric,.06)
+        ball(-.29,-.25,.20,.24,.21,.13,accent);ball(.24,-.16,.21,.26,.20,.15,leaf)
+        for x in (-.39,0,.39):ball(x,-.72,.08,.07,.06,.048,ivory)
 
+def panel_face(points,m,name):
+    mesh=bpy.data.meshes.new(name)
+    mesh.from_pydata(points,[],[list(range(len(points)))]);mesh.update()
+    ob=bpy.data.objects.new(name,mesh);bpy.context.scene.collection.objects.link(ob);obj(ob,m)
+    solid=ob.modifiers.new('Sewn thickness','SOLIDIFY');solid.thickness=.026
+    return ob
+def smile(x,y,z,width):
+    for n in range(8):
+        a=n/8;b=(n+1)/8
+        rod((x+width*(a-.5),y,z+.047*(2*a-1)**2),(x+width*(b-.5),y,z+.047*(2*b-1)**2),.012,metal)
+def rainbow(x,y,z,r):
+    for j,m in enumerate((fabric,accent,leaf,sky)):
+        radius=r-j*.052
+        for n in range(10):
+            a=n*pi/10;b=(n+1)*pi/10
+            rod((x+radius*cos(a),y,z+radius*sin(a)),(x+radius*cos(b),y,z+radius*sin(b)),.029,m)
 def furniture(k):
     if k>=16:
         expedition(k);return
@@ -188,19 +211,28 @@ def furniture(k):
         for x in (-w/2+.085,w/2-.085):
             box(x,-.015,.60,.185,.85,.34,fabric,.09)
         o=box(-w*.23,.06,.76,.34,.14,.34,accent,.059);o.rotation_euler=(.17,-.27,.05)
-        if k==4:penguin(w*.28,-.09,.565,.43)
+        if k==0:
+            for x in (-.29,.29):
+                ball(x,.27,1.056,.137,.089,.134,fabric);ball(x,.191,1.085,.072,.026,.066,accent)
+                ball(x*.48,.066,.89,.035,.023,.043,metal)
+            ball(0,.056,.814,.060,.029,.041,metal)
+            smile(0,.038,.755,.147)
+        else:
+            for j,x in enumerate((-.59,-.29,0,.29,.59)):
+                ball(x,.26,1.0,.23,.13,.23, (leaf,sky,accent,fabric,accent)[j])
+            penguin(w*.28,-.09,.565,.45)
     elif k==1:
-        w,d=2.62,1.72
-        for scale,z,m in [(1,.015,ivory),(.96,.022,accent),(.91,.029,fabric),(.84,.036,ivory),(.815,.043,fabric)]:
-            box(0,0,z,w*scale,d*scale,.009,m,.004)
-        flake(0,0,.055,.39,ivory)
-        for x in [-.85,.85]:
-            o=box(x,0,.052,.20,.20,.008,accent,.002);o.rotation_euler.z=pi/4
-        for y in (-.45,.45):
-            for x in (-.84,-.6,-.36,-.12,.12,.36,.6,.84):
-                o=box(x,y,.052,.07,.07,.008,ivory,.002);o.rotation_euler.z=pi/4
-        for sign in (-1,1):
-            for j in range(24):box(sign*(w/2+.022),-.79+j*.068,.012,.08,.026,.015,ivory,.002)
+        # A felt daisy rug with a stitched sun face.
+        for j in range(12):
+            a=j*pi/6
+            o=ball(.86*cos(a),.52*sin(a),.031,.47,.31,.034,ivory if j%2 else accent)
+            o.rotation_euler.z=a
+        ball(0,0,.050,.88,.59,.046,accent)
+        for x in (-.25,.25):ball(x,-.03,.094,.063,.084,.013,metal)
+        for x in (-.43,.43):ball(x,-.17,.086,.112,.067,.009,fabric)
+        for n in range(8):
+            a=pi+pi*n/8;b=a+pi/8
+            rod((.22*cos(a),-.11+.14*sin(a),.098),(.22*cos(b),-.11+.14*sin(b),.098),.017,metal)
     elif k==2:
         cyl(0,0,.045,.22,.20,.09,brass);cyl(0,0,.78,.025,.018,1.5,brass)
         ball(0,0,1.39,.085,.085,.105,wood)
@@ -208,6 +240,8 @@ def furniture(k):
         cyl(0,0,1.78,.035,.025,.04,brass)
     elif k in (3,14,15):
         if k==14:
+            for sign in (-1,1):
+                o=ball(sign*.13,0,.559,.069,.035,.143,fabric);o.rotation_euler.y=sign*.22
             o=cyl(0,0,.28,.29,.29,.06,brass,48);o.rotation_euler.x=pi/2
             o=cyl(0,-.037,.28,.257,.257,.02,ivory,48);o.rotation_euler.x=pi/2
             for j in range(12):
@@ -231,7 +265,11 @@ def furniture(k):
         box(0,0,.47,1.58,2.0,.25,ivory,.10)
         box(0,-.29,.59,1.60,1.38,.16,fabric,.07)
         box(0,-.73,.68,1.61,.28,.05,accent,.024)
-        flake(0,-.23,.681,.39,ivory)
+        for j,m in enumerate((fabric,sky,leaf,accent)):
+            box(0,-.59+j*.22,.685,1.52,.19,.035,m,.015)
+        for x,r in ((-.48,.20),(-.22,.26),(.06,.28),(.35,.24),(.55,.17)):
+            ball(x,.95,.94,r,.095,r,ivory)
+        rainbow(0,.835,.74,.32)
         for x in (-.39,.39):box(x,.65,.64,.70,.40,.15,ivory,.065)
     elif k==6:
         box(0,0,.08,1.52,.66,.16,stone)
@@ -240,33 +278,42 @@ def furniture(k):
         for i in (-1,1):box(i*.596,-.17,.58,.25,.26,.92,stone)
         box(0,-.08,1.10,1.39,.51,.21,stone)
         box(0,0,1.28,1.57,.63,.15,wood)
+        for side in (-1,1):
+            ball(side*.37,-.175,.70,.12,.065,.35,fabric)
         for x,h in [(-.22,.26),(0,.41),(.18,.30)]:
-            ball(x,-.18,.28,.15,.10,.07,wood);cyl(x,-.175,.28+h/2,.097,.002,h,flame)
-        candle(-.48,0,1.36);candle(-.30,.02,1.36)
+            rod((x,-.18,.23),(x,-.18,.36+h),.026,wood);ball(x,-.18,.36+h,.102,.072,.108,accent if x else leaf)
+        rainbow(0,-.04,1.37,.27)
     elif k in (7,8,9):
         w,d,h={7:(1.19,.43,1.73),8:(1.33,.62,1.92),9:(1.24,.57,.91)}[k]
         box(0,.04,h/2,w,d-.06,h,wood,.035)
         box(0,0,h+.02,w+.08,d+.05,.08,wood)
         if k==7:
+            for x,r in ((-.40,.19),(-.15,.25),(.14,.24),(.40,.19)):
+                ball(x,.01,h+.055,r,.16,.14,sky)
             box(0,-d/2,.91,w-.11,.02,1.57,metal)
             for j in range(4):
                 z=.12+j*.395;box(0,-.17,z,w,.26,.055,wood)
                 books(-.43,-.27,z+.029,7 if j%2 else 9)
         elif k==8:
+            for x in (-.37,.37):
+                ball(x,-d/2-.045,h*.76,.143,.037,.18,accent)
+                ball(x,-d/2-.078,h*.76,.060,.022,.06,ivory)
             for x in (-w*.245,w*.245):
                 box(x,-d/2,h*.52,w*.46,.07,h*.93,wood,.019)
                 box(x,-d/2-.04,h*.58,w*.36,.028,h*.63,wood,.016)
                 ball(x*.33,-d/2-.087,.98,.027,.035,.027,brass)
         else:
             for j in range(3):
-                z=.21+j*.255;box(0,-d/2,z,w-.08,.055,.219,wood)
+                z=.21+j*.255;box(0,-d/2,z,w-.08,.055,.219,(fabric,accent,leaf)[j])
                 for x in (-.29,.29):rod((x-.045,-d/2-.068,z),(x+.045,-d/2-.068,z),.015,brass)
             vase(.36,.02,h+.07)
     elif k in (10,11,12):
         w,d,h={10:(1.35,.68,.48),11:(1.49,.73,.82),12:(.48,.48,.47)}[k]
         legs(w-.17,d-.14,h-.06,wood,.043)
         box(0,0,h-.045,w,d,.10,wood,.035)
-        if k==12:box(0,0,h+.017,w,d,.09,fabric,.041)
+        if k==12:
+            ball(0,0,h+.045,w*.61,d*.61,.095,accent)
+            for x in (-.15,.15):ball(x,.17,h+.045,.095,.095,.091,accent)
         if k==10:
             box(-.26,.01,h+.026,.35,.24,.053,fabric,.008);box(-.23,.02,h+.070,.28,.21,.035,ivory,.008)
             vase(.34,.01,h+.005)
@@ -290,109 +337,46 @@ def vase(x,y,z):
         rod((x,y,z+.16),end,.006,leaf);ball(*end,.048,.042,.046,accent)
 def materials(style):
     global fabric,wood,accent,ivory,leaf,brass,metal,stone,sky,glass,terracotta,flame,ice,jewel,beak
-    fabric=material('Woven upholstery',['187E8D','3C81CE','C84459'][style],.83,grain=(75,65,46))
-    wood=material('Oiled joinery',['BD7847','94B9CC','97502F'][style],.36,grain=(1,25,13))
-    accent=material('Ochre / linen',['FFB834','87E9EF','FFBF48'][style],.76,grain=(28,32,24))
-    ivory=material('Warm ivory','FFF4D9',.68);leaf=material('Foliage','298B77',.53)
-    brass=material('Brushed brass','C4A16B',.28,.70);metal=material('Charcoal','26364B',.40)
+    fabric=material('Woven upholstery',['FC774D','52C9BB','9C73DD'][style],.83,grain=(75,65,46))
+    wood=material('Oiled joinery',['E8B474','EEC495','DCAC87'][style],.36,grain=(1,25,13))
+    accent=material('Ochre / linen',['FFD44F','FFB54D','FCA6BE'][style],.76,grain=(28,32,24))
+    ivory=material('Warm ivory','FFF1D9',.68);leaf=material('Foliage','65BF87',.53)
+    brass=material('Brushed brass','C4A16B',.28,.70);metal=material('Charcoal','35314C',.40)
     stone=material('Limestone','C5B5A2',.78,grain=(7,7,7));sky=material('Sky','78CCF3')
     glass=material('Silvered glass','AAC4C7',.16,.55);terracotta=material('Fired clay','AF7756')
     ice=material('Glacial ice','9FE7FA',.31);jewel=material('Crystal facets',['27C9E9','69A7FC','FF859C'][style],.23,.20)
-    beak=material('Marigold felt','FFAC37')
+    beak=material('Marigold felt','FBA13B')
     flame=material('Amber','FFB448');flame.node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value=color('FC9B34');flame.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value=.6
-def camera(top,scale,focus):
-    s=bpy.context.scene;direction=WORLD_Z if top else EYE
+def camera(top,direction,scale,focus):
+    s=bpy.context.scene
     data=bpy.data.cameras.new('Orthographic');o=bpy.data.objects.new('Camera',data);s.collection.objects.link(o)
     o.location=Vector(focus)+direction*30;o.rotation_euler=(0,0,0) if top else (-direction).to_track_quat('-Z','Y').to_euler()
     data.type='ORTHO';data.ortho_scale=scale;s.camera=o
 def sunlight():
-    data=bpy.data.lights.new('Winter sun','SUN');data.energy=3.0;data.angle=.19;data.color=(1,.88,.72)
+    data=bpy.data.lights.new('Winter sun','SUN');data.energy=2.1;data.angle=.19;data.color=(1,.97,.91)
     o=bpy.data.objects.new('Winter sun',data);bpy.context.scene.collection.objects.link(o)
     o.rotation_euler=Vector((.4,.5,-.88)).to_track_quat('-Z','Y').to_euler()
 def render(scene,res,name,rows=4):
     scene.render.resolution_x=res;scene.render.resolution_y=res*rows//4;scene.render.resolution_percentage=100
     scene.render.filepath=str(out/(name+'.png'));bpy.ops.render.render(write_still=True)
-def atlas(style,top):
-    scene=reset();materials(style);sunlight();camera(top,6*3.36,(0,0,0))
-    right=Vector((1,0,0)) if top else RIGHT
-    up=Vector((0,1,0)) if top else UP
+def atlas(style,view):
+    scene=reset();materials(style);sunlight()
+    top=view=='top'
+    if view=='reverse':
+        direction=Vector((-1,1,1)).normalized()
+        right=-RIGHT
+        up=direction.cross(right)
+    else:
+        direction=WORLD_Z if top else EYE
+        right=Vector((1,0,0)) if top else RIGHT
+        up=Vector((0,1,0)) if top else UP
+    camera(top,direction,6*3.36,(0,0,0))
     for k in range(24):
         prev=set(scene.objects);furniture(k)
         offset=right*((k%4-1.5)*3.36)+up*((2.5-k//4)*3.36-(0 if top else .60))
         for o in set(scene.objects)-prev:o.location+=offset
-    render(scene,1280,('top' if top else 'iso')+str(style),6)
-def mountains(x,coords,m):
-    mesh=bpy.data.meshes.new('Alpine ridge')
-    verts=[(x,y,z) for y,z in coords];mesh.from_pydata(verts,[],[list(range(len(verts)))]);mesh.update()
-    o=bpy.data.objects.new('Distant ridge',mesh);bpy.context.scene.collection.objects.link(o);obj(o,m)
-def shell(theme):
-    s=reset();materials([0,1,0,1,2][theme]);sunlight()
-    camera(False,9.7,UP*((360-295)*9.7/720))
-    wall=material('Plaster',['C1E5F5','AFE4F0','F5C5CE','B8EADE','EDD3AE'][theme],.89,grain=(5,5,5))
-    panel=material('Painted wainscot',['398EA2','568DB9','B75475','368D90','A66848'][theme],.56)
-    trim=material('Window casings','E6DCC4',.54)
-    floorwood=['B58C64','AB9E8E','B8916D','BB9E79','987651'][theme]
-    shades=[]
-    for m in [.91,.97,1.03,1.07]:
-        h=''.join('%02x'%min(255,int(int(floorwood[i:i+2],16)*m)) for i in (0,2,4))
-        shades.append(material('Floorboard',h,.44,grain=(1,28,11)))
-    box(0,0,-.145,6.16,6.16,.28,wood,.045)
-    for j in range(20):
-        y=-3+.15+j*.30;x=-3
-        while x<2.998:
-            end=min(3,x+(1.72 if x>-2.999 else [.62,1.20,1.72][j%3]))
-            box((x+end)/2,y,-.018,end-x-.009,.292,.041,shades[(j+int(3*x))%4],.006);x=end
-    # Window recess on the left; a paneled door anchors the opposite wall.
-    H=2.78
-    def left(y0,y1,z0,z1,m):box(-3.03,(y0+y1)/2,(z0+z1)/2,.15,y1-y0,z1-z0,m,.012)
-    for a,b,z,Z in [(-3,3,0,1.00),(-3,3,2.44,H),(-3,-1.72,1,2.44),(.68,3,1,2.44)]:left(a,b,z,Z,wall)
-    box(0,3.03,H/2,6.17,.15,H,wall,.012)
-    for i in range(2):
-        if i:
-            box(0,2.932,.39,6,.10,.78,panel);box(0,2.867,.79,6,.10,.07,trim);box(0,2.868,.09,6,.12,.16,trim)
-        else:
-            box(-2.932,0,.39,.10,6,.78,panel);box(-2.867,0,.79,.10,6,.07,trim);box(-2.868,0,.09,.12,6,.16,trim)
-        for j in range(11):
-            t=-2.88+j*.57
-            if i:box(t,2.869,.42,.042,.039,.59,panel,.008)
-            else:box(-2.869,t,.42,.039,.042,.59,panel,.008)
-    box(-3.13,-.52,1.72,.04,2.45,1.46,sky)
-    for j,(x,m,c) in enumerate([(-3.09,ivory,[1.5,1.65,2,1.72,1.94,1.73,1.57]),(-3.07,fabric,[1.28,1.49,1.43,1.66,1.55,1.36,1.49])]):
-        mountains(x,[(-1.73,1.0),(.69,1.0)]+[(-1.73+i*2.42/6,z) for i,z in reversed(list(enumerate(c)))],m)
-    for y in (-1.75,-.52,.71):box(-2.90,y,1.73,.15,.075,1.56,trim,.009)
-    for z in (1.00,1.83,2.45):box(-2.90,-.52,z,.15,2.57,.08,trim,.010)
-    box(-2.855,-.52,.945,.28,2.67,.099,wood,.015)
-    for x in (1.00,1.99):box(x,2.83,1.04,.083,.18,2.09,trim)
-    box(1.495,2.81,2.07,1.09,.19,.09,trim)
-    box(1.495,2.84,1.02,.89,.10,2.00,wood)
-    for z,h in ((.47,.58),(1.42,.86)):
-        box(1.495,2.774,z,.68,.045,h,wood,.023)
-    ball(1.77,2.705,1.01,.042,.046,.042,brass)
-    for y in (-2.99,2.98):box(-2.95,y,H/2,.17,.16,H+.04,trim,.016)
-    box(2.99,2.99,H/2,.16,.16,H+.04,trim,.016)
-    box(-3.01,0,H,.20,6.18,.15,wood,.018);box(0,3.01,H,6.22,.20,.15,wood,.018)
-    # Snow lingers on the exposed eaves of the cutaway. Ice blocks carry the
-    # foundation, and a string of warm lights follows the village roofline.
-    for n in range(12):
-        t=-2.77+n*.505
-        for x,y in ((t,3.04),(-3.04,t)):
-            ball(x,y,2.89,.36 if y==3.04 else .14,.14 if y==3.04 else .36,.10+(n%3)*.025,ivory)
-        for x,y in ((t,-3.085),(3.085,t)):
-            box(x,y,-.15,.48 if y<0 and x!=3.085 else .09,.48 if x==3.085 else .09,.20,ice,.038)
-    for n in range(18):
-        x=-2.78+n*.317;z=2.62+.085*cos(n*pi/4)
-        if n:
-            rod((x-.317,2.86,2.62+.085*cos((n-1)*pi/4)),(x,2.86,z),.018,leaf)
-        if n%2==0:
-            rod((x,2.86,z),(x,2.86,z-.11),.014,brass)
-            ball(x,2.85,z-.15,.060,.056,.076,[accent,jewel,flame][(n//2)%3])
-    for y in (-1.83,.79):
-        box(-2.82,y,1.73,.08,.18,1.42,panel,.026)
-    render(s,800,'shell'+str(theme))
+    render(scene,1280,view+str(style),6)
 if __name__=='__main__':
-    args=sys.argv[sys.argv.index('--')+2:]
-    if not args or 'furniture' in args:
-        for style in range(3):
-            for top in (False,True):atlas(style,top)
-    if not args or 'rooms' in args:
-        for theme in range(5):shell(theme)
+    views=sys.argv[sys.argv.index('--')+2:] or ['iso','top','reverse']
+    for style in range(3):
+        for view in views:atlas(style,view)

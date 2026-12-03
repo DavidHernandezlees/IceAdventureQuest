@@ -26,12 +26,19 @@ struct Rewards {
     std::array<int, 5> hats{};
     int bundles = 0, starChests = 0;
     std::set<std::string> receipts;
-    Rewards() { decorOwned.fill(1); }
+    Rewards() {
+        decorOwned.fill(1);
+        design.theme=roomSpecs[0].theme;
+        for (int id=1;id<houseRoomCount;++id) {
+            if (id<4) otherRooms[id-1]=furnished(roomSpecs[id].theme);
+            else otherRooms[id-1].theme=roomSpecs[id].theme;
+        }
+    }
     std::array<int, decorSlots> decorOwned;
-    // Room zero keeps the original wallet layout. The other three rooms
+    // Room zero keeps the original wallet layout. All other rooms
     // share its collection of purchased furniture styles.
     RoomDesign design = villageLounge();
-    std::array<RoomDesign,3> otherRooms{{furnished(1),furnished(3),furnished(2)}};
+    std::array<RoomDesign,houseRoomCount-1> otherRooms;
     const RoomDesign &room(int index) const { return index == 0 ? design : otherRooms.at(index-1); }
     bool ownsDecor(int slot, int style) const;
     int roomPrice(const RoomDesign &next, int mapLevel) const;

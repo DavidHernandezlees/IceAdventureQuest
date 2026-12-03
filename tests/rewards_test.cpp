@@ -1,5 +1,6 @@
 #include "Rewards.h"
 #include "InteriorCamera.h"
+#include "RoomProjection.h"
 #include "Puzzle.h"
 #include "OriginalLevel.h"
 #include <cassert>
@@ -128,7 +129,7 @@ int main() {
     assert(house.applyRoom(dining,1,140,2) && house.gold==145);
     assert(house.design==lounge && house.room(3)==study && house.room(1)==bedroom);
     assert(house.applyRoom(dining,1,0,3) && house.gold==145);
-    assert(!house.applyRoom(dining,1,0,4));
+    assert(!house.applyRoom(dining,1,0,ice::houseRoomCount));
     const auto encoded=house.encode(24);
     assert(restored.decode(encoded,revision) && revision==24);
     for (int i=0;i<4;++i) assert(restored.room(i)==house.room(i));
@@ -189,6 +190,30 @@ int main() {
     }
     const auto starter=ice::villageLounge();
     for (int i=0;i<int(starter.pieces.size());++i) assert(ice::canPlace(starter,i));
+    for (const auto &room:ice::roomSpecs) {
+        const ice::RoomPoint point{.74f,-1.13f,0};
+        const auto corner=interior::lens(interior::View::Corner);
+        const auto opposite=interior::lens(interior::View::Opposite);
+        auto a=corner.screen(point,room),b=opposite.screen(point,room);
+        assert(std::abs(a.x+b.x-720)<.001f && std::abs(a.y+b.y-590)<.001f);
+        for (auto view:{corner,opposite}) {
+            auto p=view.screen(point,room),q=view.floor(p.x,p.y,room);
+            assert(std::abs(q.x-point.x)<.001f && std::abs(q.y-point.y)<.001f);
+        }
+    }
+    // An older 24-piece wallet opens after the developer appends rooms and toys.
+    const std::string v6="[6,25,500,-1,0,0,0,0,0,0,3,3,0,1,0,0,0,0,0,0,0,[],0,"
+        "[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,3],[0,[23,1,360,112,100,false]],[[1],[3],[2]]]";
+    assert(village.decode(v6,revision) && village.gold==500 && village.room(0).pieces[0].kind==ice::CanvasTent);
+    assert(village.ownsDecor(ice::CanvasTent,1));
+    for (int i=24;i<ice::decorSlots;++i) assert(village.ownsDecor(i,0) && !village.ownsDecor(i,1));
+    if (ice::houseRoomCount>4 && ice::decorSlots>24) {
+        auto newRoom=village.room(4);
+        newRoom.pieces.emplace_back(24,360,112);
+        newRoom.pieces.back().constrain();
+        assert(village.applyRoom(newRoom,1,0,4));
+        assert(restored.decode(village.encode(26),revision) && restored.room(4)==newRoom);
+    }
     // A pinch holds its focal point, panning clamps at edges, and zoom-out centres.
     interior::Camera camera;
     camera.focus(220,400,220,400,2);

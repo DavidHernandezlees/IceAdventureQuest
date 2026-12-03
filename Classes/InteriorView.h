@@ -1,17 +1,18 @@
 #pragma once
 
-#include "RoomDesign.h"
+#include "RoomProjection.h"
 #include "cocos2d.h"
 
 namespace interior {
 cocos2d::Rect planRoom(int room);
 int roomAt(cocos2d::Vec2 point);
-cocos2d::Vec2 position(const ice::PlacedItem &piece, bool overhead, int room);
-void positionAt(ice::PlacedItem &piece, cocos2d::Vec2 point, bool overhead, int room);
-bool onFloor(cocos2d::Vec2 point, bool overhead, int room);
-void shell(cocos2d::Node *parent,int theme,cocos2d::Rect frame);
+cocos2d::Vec2 position(const ice::PlacedItem &piece, View view, int room);
+void positionAt(ice::PlacedItem &piece, cocos2d::Vec2 point, View view, int room);
+bool onWall(cocos2d::Vec2 point,View view,int room);
+bool onFloor(cocos2d::Vec2 point, View view, int room);
+void shell(cocos2d::Node *parent,int theme,cocos2d::Rect frame,int room=0,View view=View::Corner);
 void floorPlan(cocos2d::Node *parent, int room, int theme);
 void thumbnail(cocos2d::Node *parent,int kind,int style,cocos2d::Rect frame);
-void updateDrag(cocos2d::Node *node,const ice::PlacedItem &piece,bool overhead,int room,bool available);
-cocos2d::Node *piece(cocos2d::Node *parent,const ice::PlacedItem &p,bool overhead,int room,bool selected);
+void updateDrag(cocos2d::Node *node,const ice::PlacedItem &piece,View view,int room,bool available);
+cocos2d::Node *piece(cocos2d::Node *parent,const ice::PlacedItem &p,View view,int room,bool selected);
 }

@@ -1,5 +1,6 @@
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.22)
 project(IceAdventureRulesTests LANGUAGES CXX)
+include(../cmake/HouseCatalog.cmake)
 enable_testing()
 set(project_root "${CMAKE_CURRENT_SOURCE_DIR}/..")
 set(source "${project_root}/Classes")
@@ -7,7 +8,7 @@ set(source "${project_root}/Classes")
 add_library(puzzle_rules STATIC
     "${source}/Puzzle.cpp" "${source}/LevelRules.cpp" "${source}/OriginalBoard.cpp"
     "${source}/RoomDesign.cpp" "${source}/Rewards.cpp" "${source}/OriginalLevel.cpp" "${source}/Campaign.cpp")
-target_include_directories(puzzle_rules PUBLIC "${source}" PRIVATE "${project_root}/engine/external")
+target_include_directories(puzzle_rules PUBLIC "${source}" "${HOUSE_INCLUDE_DIR}" PRIVATE "${project_root}/engine/external")
 target_compile_features(puzzle_rules PUBLIC cxx_std_14)
 
 foreach(test_name IN ITEMS puzzle_test original_test rewards_test)

@@ -1,5 +1,5 @@
 #pragma once
-#include "RoomDesign.h"
+#include "RoomProjection.h"
 #include "InteriorCamera.h"
 #include "ui/UILayout.h"
 #include <functional>
@@ -24,7 +24,11 @@ private:
     void showCatalog();
     void catalogTile(int index,cocos2d::Rect bounds,bool full);
     void showInventory();
-    interior::Camera &camera() {return cameras[overview?4:roomId];}
+    interior::View view() const {
+        return overview?interior::View::Plan:(opposite[roomId]?interior::View::Opposite:interior::View::Corner);
+    }
+    int cameraIndex() const {return overview?2*ice::houseRoomCount:2*roomId+opposite[roomId];}
+    interior::Camera &camera() {return cameras[cameraIndex()];}
     cocos2d::Vec2 scenePoint(cocos2d::Vec2 point) const;
     void cameraMove(cocos2d::Vec2 oldFocus,cocos2d::Vec2 newFocus,float zoom);
     void updateCamera();
@@ -46,23 +50,24 @@ private:
     void end(cocos2d::Vec2 point,bool cancelled);
     bool pendingStyle() const;
 
-    int mapLevel=1, shelf=0, selected=-1;
+    int mapLevel=1, shelf=0, inventoryPage=0, selected=-1;
     Page page=Catalog;
     bool preset=false;
     int collection=0;
     std::function<void()> back;
     ice::RoomDesign draft;
-    std::array<std::vector<ice::RoomDesign>,4> histories;
+    std::array<std::vector<ice::RoomDesign>,ice::houseRoomCount> histories;
     int roomId=0, touchedRoom=-1;
     bool overview=false;
     ice::PlacedItem originalPiece{ice::Chair,360,112};
     std::string notice;
     cocos2d::Node *scene=nullptr;
     std::vector<cocos2d::Node *> pieces;
-    std::array<std::vector<cocos2d::Node *>,4> planPieces;
+    std::array<std::vector<cocos2d::Node *>,ice::houseRoomCount> planPieces;
     std::vector<Target> targets;
 
-    std::array<interior::Camera,5> cameras;
+    std::array<bool,ice::houseRoomCount> opposite{};
+    std::array<interior::Camera,2*ice::houseRoomCount+1> cameras;
     cocos2d::Label *zoomLabel=nullptr;
     int finger=-1, second=-1, pressed=-1, grabbed=-1;
     bool gesture=false, panning=false;

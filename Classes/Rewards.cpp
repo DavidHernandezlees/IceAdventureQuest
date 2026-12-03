@@ -38,7 +38,7 @@ int Rewards::roomPrice(const RoomDesign &next, int mapLevel) const {
 }
 
 bool Rewards::applyRoom(const RoomDesign &next, int mapLevel, int approvedCoins, int roomIndex) {
-    if (roomIndex < 0 || roomIndex > 3) return false;
+    if (roomIndex < 0 || roomIndex >= houseRoomCount) return false;
     const int price = roomPrice(next,mapLevel);
     if (price < 0 || price != approvedCoins || price > gold) return false;
     (roomIndex == 0 ? design : otherRooms[roomIndex-1]) = next;
@@ -148,7 +148,7 @@ bool Rewards::purchase(int product, const std::string &receipt, int quantity) {
 std::string Rewards::encode(unsigned revision) const {
     rapidjson::StringBuffer buf;
     rapidjson::Writer<rapidjson::StringBuffer> w(buf);
-    w.StartArray(); w.Int(6); w.Uint(revision);
+    w.StartArray(); w.Int(7); w.Uint(revision);
     for (int n : {gold,day,streak}) w.Int(n);
     w.Int64(videoTime);
     for (int n : boosters) w.Int(n);
@@ -180,7 +180,7 @@ bool Rewards::decode(const std::string &json, unsigned &revision) {
     rapidjson::Document d;
     d.Parse(json.c_str());
     if (!d.IsArray() || d.Size()<22 || d.Size()>26 || !d[0u].IsInt() ||
-        (d[0u].GetInt()!=static_cast<int>(d.Size()-21) && !(d[0u].GetInt()==6 && d.Size()==26)) ||
+        (d[0u].GetInt()!=static_cast<int>(d.Size()-21) && !((d[0u].GetInt()==6 || d[0u].GetInt()==7) && d.Size()==26)) ||
         !d[1].IsUint() || !d[5].IsInt64() || d[5].GetInt64()<0 || !d[21].IsArray()) return false;
     for (unsigned i = 2; i <= 20; ++i)
         if (i != 5 && (!d[i].IsInt() || d[i].GetInt() < (i == 3 ? -1 : 0))) return false;
@@ -207,8 +207,10 @@ bool Rewards::decode(const std::string &json, unsigned &revision) {
     }
     if (d.Size()>=25) {
         const auto &masks = d[23];
-        const unsigned slots=d[0u].GetInt()>=6?decorSlots:16;
-        if (!masks.IsArray() || masks.Size()!=slots) return false;
+        if (!masks.IsArray()) return false;
+        const unsigned slots=d[0u].GetInt()==7?masks.Size():d[0u].GetInt()==6?24:16;
+        if (d[0u].GetInt()==7 && (slots<24 || slots>decorSlots)) return false;
+        if (masks.Size()!=slots) return false;
         for (unsigned slot=0; slot<slots; ++slot) {
             const auto &m = masks[slot];
             if (!m.IsUint() || !(m.GetUint() & 1u) || m.GetUint() >= (1u << decorStyles)) return false;
@@ -232,7 +234,7 @@ bool Rewards::decode(const std::string &json, unsigned &revision) {
         if (!readRoom(d[24],0)) return false;
         if (d.Size()==26) {
             const auto &rooms=d[25];
-            if (!rooms.IsArray() || rooms.Size()!=r.otherRooms.size()) return false;
+            if (!rooms.IsArray() || rooms.Size()<3 || rooms.Size()>r.otherRooms.size() || (d[0u].GetInt()<7 && rooms.Size()!=3)) return false;
             for (unsigned i=0; i<rooms.Size(); ++i)
                 if (!readRoom(rooms[i],int(i)+1)) return false;
         }

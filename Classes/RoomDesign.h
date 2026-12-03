@@ -6,14 +6,27 @@ namespace ice {
 // Stable save IDs. The first four are the original chalet pieces.
 enum FurnitureKind { Chair, Rug, Lamp, Art, Sofa, Bed, Fire, Books, Wardrobe,
             Dresser, Table, Desk, Stool, Plant, Clock, Mirror, SledBench, CrystalLamp, PenguinPlush, GiftChest,
-            SkiRack, CocoaCart, SnowFir, IglooNook, decorSlots };
+            SkiRack, CocoaCart, SnowFir, CanvasTent, builtinFurnitureCount };
 constexpr int decorStyles=3, themeCount=5, roomCapacity=24;
 constexpr int roomSize=720;
+struct Footprint { float width, depth, height; };
 struct Furnishing {
     const char *name;
-    int width, height, glacier, ember;
+    int width, height, glacier, ember, art;
+    const char *image;
+    char placement;
+    Footprint shape;
+    int crop[3][4];
 };
-extern const Furnishing furnishings[decorSlots];
+struct RoomSpec {
+    const char *name;
+    float width, depth, bay;
+    int theme;
+    bool north;
+};
+#include "HouseCatalog.inc"
+constexpr int decorSlots=sizeof(furnishings)/sizeof(*furnishings);
+constexpr int houseRoomCount=sizeof(roomSpecs)/sizeof(*roomSpecs);
 extern const int decorUnlocks[decorStyles];
 int decorPrice(int kind,int style);
 struct PlacedItem {
@@ -33,13 +46,12 @@ struct RoomDesign {
     std::vector<PlacedItem> pieces;
     bool operator==(const RoomDesign &other) const;
 };
-// World coordinates in metres. The cutaway has a 6 m square floor.
+// World coordinates are in metres, relative to the room centre.
 struct RoomPoint { float x, y, z; };
-struct Footprint { float width, depth, height; };
 Footprint footprint(const PlacedItem &item);
-RoomPoint roomPosition(const PlacedItem &item);
-void setRoomPosition(PlacedItem &item, RoomPoint point, bool leftWall);
-bool canPlace(const RoomDesign &room, int index);
+RoomPoint roomPosition(const PlacedItem &item,int roomId=0);
+void setRoomPosition(PlacedItem &item, RoomPoint point, bool leftWall,int roomId=0);
+bool canPlace(const RoomDesign &room, int index,int roomId=0);
 RoomDesign chalet();
 RoomDesign villageLounge();
 RoomDesign furnished(int theme);
