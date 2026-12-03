@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools/house"))
-from layout import SIDES, geometry, setup_legacy, snap_room
+from layout import SIDES, geometry, setup_legacy, snap_room, passages, bake
 
 class RoomLayoutTests(unittest.TestCase):
     def setUp(self):
@@ -50,8 +50,38 @@ class RoomLayoutTests(unittest.TestCase):
 
     def test_baked_catalog_matches_editor(self):
         with (ROOT/"content/house.json").open(encoding="utf-8") as source:
-            rooms=json.load(source)["rooms"]
-        self.assertEqual(json.loads(json.dumps(geometry(rooms))),[r["layout"] for r in rooms])
+            data=json.load(source)
+        rooms=data["rooms"]
+        plan=geometry(rooms)
+        paths=passages(rooms,plan,data["hallways"])
+        self.assertEqual(json.loads(json.dumps(plan)),[r["layout"] for r in rooms])
+        self.assertEqual(json.loads(json.dumps(paths)),[h["path"] for h in data["hallways"]])
+
+    def test_free_rooms_can_overlap_and_move_off_origin(self):
+        self.rooms[0].update(mode="free",x=-14.75,y=29)
+        self.rooms[1].update(mode="free",x=-14.75,y=29,width=3.5,depth=19)
+        p=geometry(self.rooms)
+        self.assertEqual(p[1]["center"],p[0]["center"])
+        self.assertEqual(p[0]["doors"],[])
+        self.assertEqual(p[2]["center"],(-13.75,41.5))
+
+    def test_straight_passage_resizes_and_deletes(self):
+        self.rooms=self.rooms[:2]
+        self.rooms[1].update(mode="free",x=11,y=0)
+        h=dict(id=0,name="Link",start=0,end=1,startWall="east",endWall="west",
+               startShift=-.93,endShift=0,width=1.2,route="Straight")
+        bake(self.rooms,[h])
+        self.assertEqual(h["path"],[(3.,0.),(8.,0.)])
+        self.rooms[1]["x"]=15
+        bake(self.rooms,[h])
+        self.assertEqual(h["path"][-1],(12.,0.))
+        with self.assertRaises(ValueError):
+            bake(self.rooms,[dict(h,width=9)])
+        blocking=dict(self.rooms[1],id=2,name="Block",x=7.5,y=0,width=2,depth=2)
+        with self.assertRaises(ValueError):
+            bake(self.rooms+[blocking],[h])
+        bake(self.rooms,[])
+        self.assertFalse(any(r["layout"]["doors"] for r in self.rooms))
 
     def test_large_legacy_house(self):
         rooms=[dict(id=i,name=str(i),width=5.5+i*.2,depth=5.5+i*.3,bay=1,side="north") for i in range(10)]

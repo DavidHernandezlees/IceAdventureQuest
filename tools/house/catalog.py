@@ -12,7 +12,7 @@ from layout import bake, setup_legacy
 
 
 def validate(data):
-    if data.get("version") != 2:
+    if data.get("version") != 3:
         raise ValueError("Unsupported house catalog version.")
     for collection, minimum in (("rooms", 4), ("furniture", 24)):
         rows = data[collection]
@@ -25,11 +25,12 @@ def validate(data):
             if not isinstance(name, str) or not (1 <= len(name.strip()) <= 64) or not all(c.isprintable() for c in name):
                 raise ValueError("Each name must have 1 to 64 printable characters.")
     for r in data["rooms"]:
-        for key, low, high in (("width", 5.5, 10), ("depth", 5.5, 10)):
-            number(r[key], low, high, key)
         if r["theme"] not in range(5):
             raise ValueError("Choose a room finish.")
-    bake(data["rooms"])
+    for i,hall in enumerate(data["hallways"]):
+        if hall["id"]!=i or not isinstance(hall["name"],str) or not hall["name"].strip():
+            raise ValueError("Give the hallway a name.")
+    bake(data["rooms"],data["hallways"])
     if sorted(f["shelf"] for f in data["furniture"]) != list(range(len(data["furniture"]))):
         raise ValueError("Shelf positions must form a complete sequence.")
     for f in data["furniture"]:
@@ -102,6 +103,9 @@ class Catalog:
         if self.data.get("version")==1:
             setup_legacy(self.data["rooms"])
             self.data["version"]=2
+        if self.data.get("version")==2:
+            self.data.setdefault("hallways",[])
+            self.data["version"]=3
         validate(self.data)
 
     def save(self, section, entry, images=None):
@@ -120,6 +124,17 @@ class Catalog:
             for payload, _ in images:
                 digest.update(sha256(payload).digest())
             entry.update(art=-1, image=digest.hexdigest()[:32], crop=[bounds for _, bounds in images])
+        self.write(data,images,entry)
+
+    def delete_hall(self,index):
+        from copy import deepcopy
+        data=deepcopy(self.data)
+        del data["hallways"][index]
+        for i,h in enumerate(data["hallways"]):
+            h["id"]=i
+        self.write(data,None,None)
+
+    def write(self,data,images,entry):
         validate(data)
         with catalog_lock(self.path):
             if self.path.read_bytes() != self.original:

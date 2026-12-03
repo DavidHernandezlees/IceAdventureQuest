@@ -22,6 +22,8 @@ enum Wall { North, East, South, West };
 struct FloorBand { float y0,y1,left0,right0,left1,right1; };
 struct Door { Wall wall; float at; };
 struct Span { float low,high; };
+struct PlanPoint {float x,y;};
+struct HallSpec {const PlanPoint *path;int count;float width;int start,end;};
 struct RoomSpec {
     const char *name;
     float width, depth;

@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "rooms": [
     {
       "id": 0,
@@ -151,7 +151,7 @@
           ],
           [
             0,
-            1.2485
+            1.25
           ]
         ]
       }
@@ -168,8 +168,8 @@
       "offset": 2.0,
       "layout": {
         "center": [
-          8.8,
-          4.7
+          12.9,
+          4.6
         ],
         "bands": [
           [
@@ -191,11 +191,14 @@
         ],
         "doors": [
           [
-            2,
-            -0.7515
+            3,
+            1.7613
           ]
         ]
-      }
+      },
+      "mode": "free",
+      "x": 12.9,
+      "y": 4.6
     }
   ],
   "furniture": [
@@ -677,6 +680,34 @@
       "prices": [
         135,
         230
+      ]
+    }
+  ],
+  "hallways": [
+    {
+      "id": 0,
+      "name": "Study passage",
+      "start": 2,
+      "end": 3,
+      "startWall": "north",
+      "endWall": "west",
+      "startShift": 1.25,
+      "endShift": 0,
+      "width": 1.25,
+      "route": "Automatic",
+      "path": [
+        [
+          8.05,
+          1.61
+        ],
+        [
+          8.05,
+          6.3613
+        ],
+        [
+          10.06,
+          6.3613
+        ]
       ]
     }
   ]

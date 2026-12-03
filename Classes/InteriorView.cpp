@@ -43,8 +43,9 @@ int depth(const ice::PlacedItem &p,int id,View view) {
     return 2000+int(std::round(110*(lens(view).rightY*q.x-lens(view).rightX*q.y)));
 }
 }
-int roomAt(Vec2 q) {
-    for(int i=0;i<ice::houseRoomCount;++i) if(onFloor(q,View::Plan,i)) return i;
+int roomAt(Vec2 q,int foreground) {
+    if(onFloor(q,View::Plan,foreground)) return foreground;
+    for(int i=ice::houseRoomCount-1;i>=0;--i) if(onFloor(q,View::Plan,i)) return i;
     return -1;
 }
 bool onWall(Vec2 point,View view,int id) {

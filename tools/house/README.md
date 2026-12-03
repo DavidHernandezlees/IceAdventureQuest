@@ -10,11 +10,19 @@ Playhouse Studio is the offline desktop content editor for Ice Adventure Quest m
 
 ## Add a room
 
-Start with **Rooms**. Pick an existing room or click **Add new…**. Enter the name, width and depth, then select a **Floor shape** and **Default finish**. The first room anchors the plan. For every other room, choose **Connect to** and the **Wall of neighbor**. Positive **Slide along wall (m)** moves the new room east along a north/south wall, or north along an east/west wall. A value of zero aligns the room centers along that wall. You can also drag any room except the anchor on the plan. A green outline shows a valid connection. Release to stage the move and click **Save to project** to keep it.
+Select **Rooms → Add new…**, then choose the floor shape, finish and dimensions. Width and depth are independent, from 0.25 to 100 metres. You can also drag the small square at the lower-right corner of the selected room's bounding box to resize it.
 
-For example, add a reading room, select **Octagonal**, connect it to **Study** on the **north** wall and set the slide to **0**. The preview shows the matching doorway. **Save to project** writes the arrangement to `content/house.json`. Changing a parent's position moves its attached rooms too. Overlapping rooms, loops and connections with too little shared wall show an explanation and cannot be saved.
+**Free position** uses the exact center X and Y in metres. X increases toward the right, Y toward the top. Negative coordinates, detached rooms, deliberate overlaps and multiple independent buildings are supported. Drag the selected room anywhere on the plan or type its coordinates. Select a covered room from the list. In the game's **House plan**, **Next room** brings each room to the front, including rooms hidden behind another.
 
-Use the editor and game source from the same update. Opening an older hallway catalog carries its room IDs and furniture forward. Save once to write the new floor geometry, then rebuild the APK. Existing player furniture uses room-relative positions, so an item's position can shift to fit a narrower part of the new floor.
+**Attach to wall** connects to a chosen neighbor. Select the neighbor, its wall and the slide distance. Alternatively drag until the green outline previews a valid doorway. Moving a parent carries its attached rooms along. Switching to **Free position** keeps the current center. **Save to project** commits each change to the game catalog.
+
+## Add a hallway
+
+Select **Hallways → Add new…**. Choose the two rooms, a wall at each end, and a width. Door offsets are measured from the midpoint of the straight part of each wall. Positive offsets run east along north/south walls and north along east/west walls. The preview shows the passage and both door openings. **Automatic** finds a clear straight or bent route among the available options. **Straight** requires aligned, facing doors. **Horizontal first** and **Vertical first** choose the direction after leaving the first door. Width ranges from 1.02 to 10 metres and must fit both walls. Length follows the positions of the rooms. The route recalculates when a room moves.
+
+For a working example, select **Study passage**. It connects the dining room's north wall to the study's west wall. If a passage cannot clear a room or reach both doors, adjust the walls, offsets or room positions. **Delete hallway** removes just the passage and its doorways. Rooms can also share a doorway directly or stand alone.
+
+Use the editor and game source from the same update. Earlier catalogs keep room IDs and furniture when opened. Save once, then rebuild. Furniture positions follow the new room outline, and a piece must fit the available floor before it can be placed.
 
 ## Add furniture
 

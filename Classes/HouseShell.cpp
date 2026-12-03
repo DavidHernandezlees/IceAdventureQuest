@@ -27,10 +27,19 @@ void poly(DrawNode *d,std::initializer_list<Vec2> points,Color4F color) {
 struct Bounds {float left,right,low,high;};
 const Bounds &houseBounds() {
     static const Bounds bounds=[] {
-        Bounds box{0,0,0,0};
+        const auto &first=ice::roomSpecs[0];
+        Bounds box{first.x,first.x,first.y,first.y};
         for(const auto &r:ice::roomSpecs) {
             box.left=std::min(box.left,r.x-r.width/2); box.right=std::max(box.right,r.x+r.width/2);
             box.low=std::min(box.low,r.y-r.depth/2); box.high=std::max(box.high,r.y+r.depth/2);
+        }
+        for(int i=0;i<ice::hallwayCount;++i) {
+            const auto &h=ice::hallways[i];
+            for(int j=0;j<h.count;++j) {
+                const auto pt=h.path[j];float r=h.width/2;
+                box.left=std::min(box.left,pt.x-r);box.right=std::max(box.right,pt.x+r);
+                box.low=std::min(box.low,pt.y-r);box.high=std::max(box.high,pt.y+r);
+            }
         }
         return box;
     }();
@@ -204,6 +213,21 @@ Vec2 planPoint(float x,float y,int id) {
 void garden(Node *parent,bool overhead) {
     auto d=DrawNode::create();parent->addChild(d,-1);
     if (!overhead) return;
+    const auto &bounds=houseBounds();
+    float k=planScale();
+    auto screen=[&](ice::PlanPoint pt) {
+        return Vec2(360+(pt.x-(bounds.left+bounds.right)/2)*k,342+(pt.y-(bounds.low+bounds.high)/2)*k);
+    };
+    for(int pass=0;pass<3;++pass) for(int i=0;i<ice::hallwayCount;++i) {
+        const auto &hall=ice::hallways[i];
+        for(int j=1;j<hall.count;++j) {
+            Vec2 a=screen(hall.path[j-1]),b=screen(hall.path[j]);
+            float half=hall.width*k/2;
+            if(pass==0) d->drawSegment(a,b,half+1.7f,edge);
+            else if(pass==1) d->drawSegment(a,b,half,paint(0xf5d4a5));
+            else d->drawSegment(a,b,half*.48f,paint(0xd8866d));
+        }
+    }
     for(int side:{-1,1}) for(int j=0;j<7;++j) {
         float x=360+side*(322+4*(j%2)),y=342+(j-3)*76;
         d->drawSolidCircle({x,y},12,0,24,paint(0x70a782));

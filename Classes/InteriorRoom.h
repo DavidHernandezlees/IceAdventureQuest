@@ -65,6 +65,7 @@ private:
     cocos2d::Node *scene=nullptr;
     std::vector<cocos2d::Node *> pieces;
     std::array<std::vector<cocos2d::Node *>,ice::houseRoomCount> planPieces;
+    std::array<cocos2d::Node *,ice::houseRoomCount> planLayers{};
     std::vector<Target> targets;
 
     std::array<bool,ice::houseRoomCount> opposite{};

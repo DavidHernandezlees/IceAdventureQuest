@@ -145,6 +145,7 @@
   "roomDining": "餐廳",
   "roomStudy": "書房",
   "roomPlan": "房屋平面圖",
+  "roomNextRoom": "下一間",
   "roomCutaway": "房間視圖",
   "roomPlanHint": "點選房間進入，或將家具拖到平面圖上。",
   "roomBlocked": "這裡已有家具，請換個位置。",

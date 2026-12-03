@@ -191,6 +191,12 @@ int main() {
                 if(candidate.wall==(d.wall+2)%4 && std::abs(q.x-point.x)<.001f &&
                    std::abs(q.y-point.y)<.001f) matched=true;
             }
+            for(int j=0;j<ice::hallwayCount;++j) {
+                const auto &h=ice::hallways[j];
+                if(id!=h.start && id!=h.end) continue;
+                auto q=h.path[id==h.start?0:h.count-1];
+                if(std::abs(q.x-point.x)<.001f && std::abs(q.y-point.y)<.001f) matched=true;
+            }
             assert(matched);
         }
         for(int theme=0;theme<ice::themeCount;++theme) {

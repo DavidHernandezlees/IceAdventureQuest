@@ -122,6 +122,7 @@
   "roomDining": "Dining room",
   "roomStudy": "Study",
   "roomPlan": "House plan",
+  "roomNextRoom": "Next room",
   "roomCutaway": "Room view",
   "roomPlanHint": "Tap a room to enter, or drag furniture onto the plan.",
   "roomBlocked": "That space is occupied. Try another spot.",

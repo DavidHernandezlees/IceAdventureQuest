@@ -8,7 +8,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from catalog import Catalog
-from layout import SHAPES, SIDES, geometry, outline, snap_room
+from layout import SHAPES, SIDES, geometry, outline, snap_room, is_free, MIN_SIZE, MAX_SIZE, ROUTES, passages
 
 VIEWS = ("iso", "top", "reverse", "ne", "sw")
 FINISHES = ("Honey Cottage", "Lilac Loft", "Rose Garden", "Seaside Mint", "Orchard Green")
@@ -48,7 +48,7 @@ class Studio:
         ttk.Label(self.main, text="House content for the next game build").pack(anchor="w", pady=(0, 14))
         tools = ttk.Frame(self.main)
         tools.pack(fill="x")
-        for text, section in (("Rooms", "rooms"), ("Furniture", "furniture")):
+        for text, section in (("Rooms", "rooms"), ("Hallways", "hallways"), ("Furniture", "furniture")):
             ttk.Button(tools, text=text, command=lambda s=section: self.switch(s)).pack(side="left", padx=(0, 5))
         ttk.Button(tools, text="Add new…", command=self.new).pack(side="left", padx=8)
         self.status = tk.StringVar(value="")
@@ -113,7 +113,13 @@ class Studio:
         elif self.section == "rooms":
             top = max(rows, key=lambda r: r["layout"]["center"][1]+r["depth"]/2)
             self.entry = dict(id=index, name="Playroom", width=6.2, depth=5.8, shape="Bow front",
+                              mode="free", x=top["layout"]["center"][0],
+                              y=top["layout"]["center"][1]+top["depth"]/2+3.4,
                               attach=top["id"], edge="north", offset=0, theme=0)
+        elif self.section=="hallways":
+            room_count=len(self.store.data["rooms"])
+            self.entry=dict(id=index,name="New hallway",width=1.25,start=0,end=room_count-1,
+                            startWall="east",endWall="west",startShift=0,endShift=0,route="Automatic")
         else:
             self.entry = dict(id=index, name="New chair", art=0, placement="floor", size=[1.1, .87, 1.07],
                               legacy=[210, 160], prices=[75, 140], shelf=index)
@@ -124,6 +130,7 @@ class Studio:
         for child in self.form.winfo_children():
             child.destroy()
         self.vars = {}
+        self.fields = {}
         self.line = 0
         def row(label, key, value, choices=None, frozen=False):
             var = self.vars[key] = tk.StringVar(value=str(value))
@@ -134,6 +141,7 @@ class Studio:
             else:
                 field = ttk.Entry(self.form, width=21, textvariable=var)
             field.grid(row=self.line, column=1, sticky="ew", padx=(7, 0), pady=4)
+            self.fields[key] = field
             self.line += 1
             var.trace_add("write", self.change)
         e = self.entry
@@ -142,14 +150,31 @@ class Studio:
             for key, label in (("width","Width (m)"), ("depth","Depth (m)")):
                 row(label, key, e[key])
             row("Floor shape", "shape", e["shape"], list(SHAPES))
-            if index:
-                self.neighbors = {f"{r['id']+1}. {self.words.get(r['name'],r['name'])}": r["id"]
-                                  for r in rows if r["id"] != index}
-                neighbor = next(k for k, v in self.neighbors.items() if v==e["attach"])
-                row("Connect to", "neighbor", neighbor, list(self.neighbors))
-                row("Wall of neighbor", "edge", e["edge"], SIDES)
-                row("Slide along wall (m)", "offset", e["offset"])
+            row("Placement", "mode", "Free position" if is_free(e) else "Attach to wall",
+                ["Free position","Attach to wall"])
+            cx,cy=e.get("layout",{}).get("center",(e.get("x",0),e.get("y",0)))
+            row("Center X (m)", "x", cx)
+            row("Center Y (m)", "y", cy)
+            self.neighbors = {f"{r['id']+1}. {self.words.get(r['name'],r['name'])}": r["id"]
+                              for r in rows if r["id"] != index}
+            neighbor = next((k for k,v in self.neighbors.items() if v==e.get("attach")),next(iter(self.neighbors)))
+            row("Connect to", "neighbor", neighbor, list(self.neighbors))
+            row("Wall of neighbor", "edge", e["edge"], SIDES)
+            row("Slide along wall (m)", "offset", e["offset"])
+            self.update_fields()
             row("Default finish", "theme", FINISHES[e["theme"]], FINISHES)
+        elif self.section=="hallways":
+            rooms=self.store.data["rooms"]
+            self.neighbors={f"{r['id']+1}. {self.words.get(r['name'],r['name'])}":r["id"] for r in rooms}
+            for key,label in (("start","From"),("end","To")):
+                name=next(n for n,i in self.neighbors.items() if i==e[key])
+                row(label+" room",key,name,list(self.neighbors))
+                row(label+" wall",key+"Wall",e[key+"Wall"],SIDES)
+                row(label+" offset (m)",key+"Shift",e[key+"Shift"])
+            row("Hallway width (m)","width",e["width"])
+            row("Route","route",e["route"],ROUTES)
+            if index<len(rows):
+                ttk.Button(self.form,text="Delete hallway",command=self.delete_hall).grid(row=self.line,columnspan=2,sticky="w",pady=8)
         else:
             choices = self.art_names()
             row("Artwork", "art", choices[e["art"]], choices)
@@ -159,15 +184,32 @@ class Studio:
             row("Mint finish (coins)", "price0", e["prices"][0])
             row("Berry finish (coins)", "price1", e["prices"][1])
             ttk.Button(self.form, text="Import 5 PNG views…", command=self.import_art).grid(row=self.line, columnspan=2, sticky="w", pady=8)
+        self.last_mode = self.vars["mode"].get() if self.section=="rooms" else ""
         self.dirty = False
-        self.status.set("Drag a room beside another wall to reconnect it." if self.section=="rooms" else "")
+        self.status.set("Drag the room to move it. Drag the corner handle to resize." if self.section=="rooms" else "")
         self.draw()
 
     def art_names(self):
         return [f"{i:02}  {self.words.get(f['name'], f['name'])}" for i,f in enumerate(self.store.data["furniture"][:24])] + ["Custom PNG artwork"]
 
+    def update_fields(self):
+        free = self.vars["mode"].get()=="Free position"
+        for key in ("x","y","neighbor","edge","offset"):
+            enabled = free if key in ("x","y") else not free
+            state = ("readonly" if key in ("neighbor","edge") else "normal") if enabled else "disabled"
+            self.fields[key].configure(state=state)
+
     def change(self, *_):
         self.dirty = True
+        if self.section=="rooms" and "offset" in self.fields:
+            mode=self.vars["mode"].get()
+            if self.last_mode!=mode:
+                self.last_mode=mode
+                if mode=="Free position" and self.plan_screen:
+                    current=self.plan_screen[1][self.entry["id"]]["center"]
+                    self.vars["x"].set(str(current[0]))
+                    self.vars["y"].set(str(current[1]))
+            self.update_fields()
         self.status.set("Unsaved changes")
         self.draw()
 
@@ -191,8 +233,19 @@ class Studio:
         if self.section == "rooms":
             e.update(width=float(v["width"]), depth=float(v["depth"]), shape=v["shape"],
                      theme=FINISHES.index(v["theme"]))
-            if e["id"]:
-                e.update(attach=self.neighbors[v["neighbor"]], edge=v["edge"], offset=float(v["offset"]))
+            free = v["mode"]=="Free position"
+            e.update(mode="free" if free else "attached",
+                     attach=self.neighbors[v["neighbor"]],edge=v["edge"])
+            if free:
+                e.update(x=float(v["x"]),y=float(v["y"]))
+            else:
+                e["offset"]=float(v["offset"])
+        elif self.section=="hallways":
+            for key in ("start","end"):
+                e[key]=self.neighbors[v[key]]
+                e[key+"Wall"]=v[key+"Wall"]
+                e[key+"Shift"]=float(v[key+"Shift"])
+            e.update(width=float(v["width"]),route=v["route"])
         else:
             art = self.art_names().index(v["art"])
             e.update(placement=v["placement"], art=-1 if art==24 else art,
@@ -202,6 +255,17 @@ class Studio:
                 e.pop("image", None)
                 e.pop("crop", None)
         return e
+
+    def delete_hall(self):
+        if not messagebox.askyesno("Delete hallway?", "Remove this passage and its two doorways?",parent=self.root):
+            return
+        try:
+            self.store.delete_hall(self.entry["id"])
+        except (ValueError,OSError) as error:
+            messagebox.showerror("Unable to save",str(error),parent=self.root)
+            return
+        self.open(0)
+        self.status.set("Hallway removed")
 
     def save(self):
         try:
@@ -215,44 +279,80 @@ class Studio:
 
     def pick_room(self, event):
         self.room_drag = None
-        if not self.plan_screen:
+        if not self.plan_screen or self.section!="rooms":
             return
         hits = self.preview.find_overlapping(event.x,event.y,event.x,event.y)
         tags = [tag for item in reversed(hits) for tag in self.preview.gettags(item)
                 if tag.startswith("room-")]
-        if not tags:
+        resize = any("resize" in self.preview.gettags(item) for item in hits)
+        if not tags and not resize:
             return
-        index = int(tags[0][5:])
+        current = self.entry["id"]
+        index = current if resize or f"room-{current}" in tags else int(tags[0][5:])
         if index != self.entry["id"]:
             if not self.leave():
                 return
             self.open(index)
-        if index and self.plan_screen:
-            self.room_drag = (event.x,event.y,index)
+        if self.plan_screen:
+            self.room_drag = (event.x,event.y,index,resize)
 
     def drag_room(self, event):
         if not self.room_drag or not self.plan_screen:
             return
-        x0,y0,index = self.room_drag
+        x0,y0,index,resize = self.room_drag
         dx,dy = event.x-x0,event.y-y0
         if abs(dx)+abs(dy)<6:
             return
         rooms,plan,k,project = self.plan_screen
         x,y = plan[index]["center"]
         x,y = x+dx/k,y-dy/k
-        snap = snap_room(rooms,index,x,y,plan)
+        free = is_free(rooms[index])
+        if resize or free:
+            # The resize handle changes both half-extents about the fixed center.
+            proposed = dict(rooms[index])
+            if resize:
+                proposed["width"] = round(max(MIN_SIZE,min(MAX_SIZE,proposed["width"]+2*dx/k)),2)
+                proposed["depth"] = round(max(MIN_SIZE,min(MAX_SIZE,proposed["depth"]+2*dy/k)),2)
+            else:
+                proposed.update(x=round(x,2),y=round(y,2))
+            changes = rooms[:]
+            changes[index] = proposed
+            try:
+                snap = proposed,geometry(changes)
+            except ValueError as error:
+                self.status.set(str(error))
+                self.preview.delete("ghost")
+                return None
+        else:
+            snap = snap_room(rooms,index,x,y,plan)
         self.preview.delete("ghost")
         if snap:
             proposed,new_plan = snap
-            name = rooms[proposed["attach"]]["name"]
-            self.status.set(f"Release to connect to {self.words.get(name,name)} on the {proposed['edge']} wall.")
+            staged=rooms[:]
+            staged[index]=proposed
+            try:
+                paths=passages(staged,new_plan,self.store.data["hallways"])
+            except ValueError as error:
+                self.status.set(str(error))
+                return None
+            for path in paths:
+                coords=[v for px,py in path for v in project(px,py)]
+                self.preview.create_line(*coords,fill="#7d6754",dash=(4,2),width=2,tags=("ghost",))
+            if resize:
+                self.status.set(f'{proposed["width"]:.2f} × {proposed["depth"]:.2f} m')
+            elif free:
+                self.status.set(f'Center ({proposed["x"]:.2f}, {proposed["y"]:.2f}) m')
+            else:
+                name = rooms[proposed["attach"]]["name"]
+                self.status.set(f"Release to connect to {self.words.get(name,name)} on the {proposed['edge']} wall.")
             outlines = [(i,g["center"]) for i,g in enumerate(new_plan)
                         if i==index or g["center"]!=plan[i]["center"]]
         else:
             self.status.set("Move closer to a free wall.")
             outlines = [(index,(x,y))]
         for i,(cx,cy) in outlines:
-            points = [v for a,b in outline(plan[i]["bands"]) for v in project(cx+a,cy+b)]
+            shape = new_plan[i]["bands"] if snap else plan[i]["bands"]
+            points = [v for a,b in outline(shape) for v in project(cx+a,cy+b)]
             self.preview.create_polygon(*points,fill="",outline="#26776b" if snap else "#b24938",
                                         width=3,dash=(6,3),tags=("ghost",))
         return snap
@@ -260,16 +360,23 @@ class Studio:
     def drop_room(self, event):
         if not self.room_drag:
             return
-        x,y,index = self.room_drag
+        x,y,index,resize = self.room_drag
         moved = abs(event.x-x)+abs(event.y-y)>=6
         snap = self.drag_room(event) if moved else None
         self.room_drag = None
         self.preview.delete("ghost")
         if snap:
             proposed,_ = snap
-            self.vars["neighbor"].set(next(k for k,v in self.neighbors.items() if v==proposed["attach"]))
-            self.vars["edge"].set(proposed["edge"])
-            self.vars["offset"].set(str(proposed["offset"]))
+            if resize:
+                for key in ("width","depth"):
+                    self.vars[key].set(str(proposed[key]))
+            elif is_free(proposed):
+                for key in ("x","y"):
+                    self.vars[key].set(str(proposed[key]))
+            else:
+                self.vars["neighbor"].set(next(k for k,v in self.neighbors.items() if v==proposed["attach"]))
+                self.vars["edge"].set(proposed["edge"])
+                self.vars["offset"].set(str(proposed["offset"]))
         elif moved:
             self.status.set("No connection here. Drag beside a free wall.")
 
@@ -283,14 +390,22 @@ class Studio:
             return
         try:
             current = self.values()
-            if self.section == "rooms":
+            if self.section in ("rooms","hallways"):
                 rooms = self.store.data["rooms"][:]
-                rooms[current["id"]:current["id"]+1] = [current]
+                halls = self.store.data["hallways"][:]
+                entries = rooms if self.section=="rooms" else halls
+                entries[current["id"]:current["id"]+1] = [current]
                 try:
-                    plan = geometry(rooms)
+                    plan=geometry(rooms)
                 except ValueError as error:
                     c.create_text(w/2,h/2,width=w-35,text=str(error),fill="#8d3527")
                     return
+                error_text=""
+                try:
+                    paths=passages(rooms,plan,halls)
+                except ValueError as error:
+                    error_text=str(error)
+                    paths=[]
                 left = min(g["center"][0]-r["width"]/2 for r,g in zip(rooms,plan))
                 right = max(g["center"][0]+r["width"]/2 for r,g in zip(rooms,plan))
                 low = min(g["center"][1]-r["depth"]/2 for r,g in zip(rooms,plan))
@@ -302,16 +417,27 @@ class Studio:
                 def project(x,y):
                     return (w/2+(x-(right+left)/2)*k,h/2-(y-(high+low)/2)*k)
                 self.plan_screen = (rooms,plan,k,project)
+                for hall,path in zip(halls,paths):
+                    coords=[v for px,py in path for v in project(px,py)]
+                    active=self.section=="hallways" and current["id"]==hall["id"]
+                    c.create_line(*coords,width=hall["width"]*k+3,fill="#275d61" if active else "#98795e",joinstyle="miter")
+                    c.create_line(*coords,width=max(1,hall["width"]*k),fill="#efd2a4",joinstyle="miter")
                 for r,g in zip(rooms,plan):
                     tag = f"room-{r['id']}"
                     x,y = g["center"]
                     points = [v for dx,dy in outline(g["bands"]) for v in project(x+dx,y+dy)]
                     c.create_polygon(*points,fill=COLORS[r["theme"]],outline="#80685c",width=2,tags=(tag,))
-                    if r["id"]==current["id"]:
+                    if self.section=="rooms" and r["id"]==current["id"]:
                         selected=points
+                        handle=project(x+r["width"]/2,y-r["depth"]/2)
                     c.create_text(*project(x,y),text=self.words.get(r["name"],r["name"]),
                                   width=max(15,r["width"]*k*.74),fill="#423334",tags=(tag,))
-                c.create_line(*(selected+selected[:2]),fill="#275d61",width=3)
+                if self.section=="rooms":
+                    c.create_line(*(selected+selected[:2]),fill="#275d61",width=3)
+                    hx,hy=handle
+                    c.create_rectangle(hx-5,hy-5,hx+5,hy+5,fill="#fff5da",outline="#275d61",width=2,tags=("resize",))
+                if error_text:
+                    c.create_text(w/2,h-12,width=w-16,text=error_text,fill="#8d3527",anchor="s")
                 for r,g in zip(rooms,plan):
                     x,y = g["center"]
                     for side,at in g["doors"]:

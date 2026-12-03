@@ -47,7 +47,6 @@ void fitPreset(RoomDesign &room,int id) {
     for(int i=0;i<int(room.pieces.size());++i) {
         if(canPlace(room,i,id)) continue;
         auto &item=room.pieces[i];
-        const auto initial=item;
         const auto origin=roomPosition(item,id);
         float best=1e9f;
         auto closest=item;
@@ -68,7 +67,11 @@ void fitPreset(RoomDesign &room,int id) {
                 tryPosition();
             }
         }
-        item=best<1e9f?closest:initial;
+        if(best<1e9f) item=closest;
+        else {
+            room.pieces.erase(room.pieces.begin()+i);
+            --i;
+        }
     }
 }
 }
@@ -296,6 +299,7 @@ bool canPlace(const RoomDesign &room,int index,int id) {
         }
         return true;
     }
+    if(std::abs(a.y)+f.depth/2+.059f>spec.depth/2) return false;
     const auto span=floorCenters(spec,f,a.y);
     if(a.x<span.low-.001f || a.x>span.high+.001f) return false;
     if (furnishings[p.kind].placement=='r') return true;
