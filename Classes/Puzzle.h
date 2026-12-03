@@ -65,6 +65,11 @@ struct Wave {
     bool fired = false;
     bool cracked = false;
 };
+struct VictoryStep {
+    enum class Kind { Done, Charge, Blast } kind = Kind::Done;
+    int cell = -1;
+    Wave wave;
+};
 class Puzzle {
   public:
     Puzzle(const Level &level, unsigned seed);
@@ -90,6 +95,7 @@ class Puzzle {
     bool canTargetBooster(int item, int index) const;
     bool targetBooster(int item, int index);
     Wave resolve(int depth); // one match wave; call until hit is empty
+    VictoryStep advanceVictory();
     bool ensureMove();       // true if the board had to be shuffled
     bool won() const;
     int stars() const;
@@ -111,6 +117,9 @@ class Puzzle {
     void collectDrops(Wave &wave);
     bool resolving = false;
     int boosterTarget = -1;
+    enum class VictoryPhase { Waiting, Detonate, Settle, Charge, Impact, Finished };
+    VictoryPhase victory = VictoryPhase::Waiting;
+    int victoryDepth = 0, impactCell = -1;
     size_t tutorialStep = 0;
     int matchList = 0, dropSlots = 1;
     std::vector<int> pendingDrops;

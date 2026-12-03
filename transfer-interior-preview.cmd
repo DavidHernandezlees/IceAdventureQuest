@@ -2,14 +2,18 @@
 setlocal EnableExtensions DisableDelayedExpansion
 set "OLD=com.iceadventurequest.frosttrail.penguin"
 set "NEW=com.iceadventurequest.frosttrail.chalet"
+if /i "%~1"=="/bonus" (
+    set "OLD=com.iceadventurequest.frosttrail.chalet"
+    set "NEW=com.iceadventurequest.frosttrail.chalet.bonus"
+)
 set "ADB=adb"
 where adb.exe >nul 2>nul && goto locate
 if defined ANDROID_HOME if exist "%ANDROID_HOME%\platform-tools\adb.exe" set "ADB=%ANDROID_HOME%\platform-tools\adb.exe"
 if exist "%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe" set "ADB=%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe"
 :locate
 "%ADB%" get-state >nul 2>nul || (echo Connect one Android device or emulator with USB debugging enabled. & exit /b 1)
-"%ADB%" shell run-as %OLD% id >nul 2>nul || (echo The previous 1.7.0 preview is required on this device. & exit /b 1)
-"%ADB%" shell run-as %NEW% id >nul 2>nul || (echo Install the new Winter Village APK first. & exit /b 1)
+"%ADB%" shell run-as %OLD% id >nul 2>nul || (echo The source preview %OLD% is required on this device. & exit /b 1)
+"%ADB%" shell run-as %NEW% id >nul 2>nul || (echo Install the destination preview %NEW% first. & exit /b 1)
 "%ADB%" shell am force-stop %OLD% || exit /b 1
 "%ADB%" shell am force-stop %NEW% || exit /b 1
 for %%F in (shared_prefs/Cocos2dxPrefsFile.xml files/quest-wallet-0.json files/quest-wallet-1.json) do (
@@ -29,7 +33,7 @@ for %%F in (%FOUND%) do (
 )
 del /q "%TMPDIR%\save.tmp" 2>nul
 rmdir "%TMPDIR%"
-echo Saved rooms, level progress and wallet copied. You can now open Winter Village.
+echo Saved rooms, level progress and wallet copied. You can now open the new preview.
 exit /b 0
 :stage
 "%ADB%" shell "run-as %OLD% sh -c 'test -f %1'" || exit /b 0

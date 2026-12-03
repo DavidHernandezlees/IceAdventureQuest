@@ -1,6 +1,7 @@
 #pragma once
 #include "Puzzle.h"
 #include "cocos2d.h"
+#include <functional>
 #include <memory>
 #include <map>
 class GameScene : public cocos2d::Scene {
@@ -14,6 +15,10 @@ class GameScene : public cocos2d::Scene {
     cocos2d::Node *drawPiece(int index);
     void swapTiles(int a, int b);
     void cascade(int depth);
+    void animateWave(const ice::Wave &wave, const std::function<void()> &next);
+    void playBoardEffect(const std::string &file, int cellIndex, int z);
+    void advanceVictory(const std::function<void()> &finish);
+    bool skipVictory = false;
     void playCrushEffect(const ice::Crush &crush);
     void animateCollections(const ice::Wave &wave);
     void done();

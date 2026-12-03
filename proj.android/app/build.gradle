@@ -25,9 +25,9 @@ android {
         applicationId 'com.iceadventurequest.frosttrail'
         minSdk 23
         targetSdk 28
-        versionCode 22
-        versionName '1.9.6'
-        manifestPlaceholders = [adsAppId: adsApp ?: sampleApp]
+        versionCode 23
+        versionName '1.9.7'
+        manifestPlaceholders = [adsAppId: adsApp ?: sampleApp, gameLabel: 'Ice Adventure Quest 2021']
         buildConfigField 'String', 'BILLING_KEY', groovy.json.JsonOutput.toJson(storeKey)
         buildConfigField 'String', 'VIDEO_UNIT', groovy.json.JsonOutput.toJson(adsApp ? adsUnit : '')
         ndk { abiFilters.addAll(requestedAbi ? [requestedAbi] : supportedAbis) }
@@ -39,7 +39,11 @@ android {
         debug {
             manifestPlaceholders = [adsAppId: sampleApp]
             buildConfigField 'String', 'VIDEO_UNIT', '"ca-app-pub-3940256099942544/5224354917"'
-            if (project.hasProperty('housePreview')) applicationIdSuffix '.chalet'
+            if (project.hasProperty('bonusPreview')) {
+                applicationIdSuffix '.chalet.bonus'
+                manifestPlaceholders.gameLabel = 'Ice Adventure Quest - Rocket Preview'
+            }
+            else if (project.hasProperty('housePreview')) applicationIdSuffix '.chalet'
             else if (project.hasProperty('resourcePreview')) applicationIdSuffix '.resources'
         }
     }

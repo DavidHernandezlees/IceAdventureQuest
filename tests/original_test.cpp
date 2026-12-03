@@ -102,10 +102,12 @@ static void mechanics() {
     assert(t.moves==0 && t.outcome()==icequest::Outcome::Playing);
     settle(t);
     assert(t.outcome()==icequest::Outcome::Won && !t.swap(12,11));
+    assert(t.advanceVictory().kind == VictoryStep::Kind::Done);
     assert(t.finishCoins(false)==0 && t.finishCoins(true)==20);
     assert(t.objectives[0].remaining==0 && t.objectives[1].remaining==0);
     Puzzle loss(timed,42);
     loss.tick(2);
+    assert(loss.advanceVictory().kind == VictoryStep::Kind::Done);
     assert(loss.outcome()==icequest::Outcome::Lost && !loss.swap(12,11));
     Puzzle m(level,42);
     m.tick(5);
@@ -177,13 +179,61 @@ static void mechanics() {
     settle(spread);
     assert(spread.won() && !spread.objectives.front().remaining);
     for (int i:matches) assert(spread.bottom[i]==1);
-    int specials=std::count_if(spread.pieces.begin(),spread.pieces.end(),[](const Piece &p){return p.special();});
-    const int finished=spread.score+10000*(spread.moves+specials);
-    assert(spread.finishScore()==finished && spread.finishScore()==finished);
     const int bonus=spread.finishCoins(false);
     assert(bonus>=spread.moves && bonus<=spread.moves*4 && spread.finishCoins(false)==bonus);
     assert(spread.finishCoins(true)==bonus+20);
-    assert(spread.stars()==icequest::starsForScore(finished,paint.originalStars));
+
+    // The recording starts with twelve moves and an existing line rocket.
+    spread.moves = 12;
+    spread.pieces[matches.front()] = Piece(2, Power::Row);
+    Puzzle preview = spread;
+    int initialScore = spread.score, charged = 0, fired = 0;
+    for (int iteration = 0;; ++iteration) {
+        assert(iteration < 150);
+        int previousMoves = spread.moves;
+        auto step = spread.advanceVictory();
+        auto other = preview.advanceVictory();
+        assert(step.kind == other.kind && step.cell == other.cell && step.wave.hit == other.wave.hit);
+        assert(spread.score == preview.score);
+        if (step.kind == VictoryStep::Kind::Done) break;
+        if (iteration == 0) assert(step.wave.fired && charged == 0);
+        if (step.kind == VictoryStep::Kind::Charge) {
+            ++charged;
+            assert(spread.playable(step.cell) && !spread.locked(step.cell));
+            assert(spread.pieces[step.cell].special() && spread.moves == previousMoves - 1);
+        } else {
+            assert(spread.moves == previousMoves);
+            for (const auto &crush : step.wave.crushed) fired += crush.piece.special();
+        }
+    }
+    assert(charged == 12 && fired == 13 && spread.moves == 0 && spread.score > initialScore);
+    assert(spread.advanceVictory().kind == VictoryStep::Kind::Done);
+    assert(spread.finishScore() == spread.score && preview.finishScore() == spread.score);
+    assert(spread.stars() == icequest::starsForScore(spread.score, paint.originalStars));
+
+    // Start another win on the same level with more moves than free tiles.
+    Puzzle small(paint, 8);
+    small.objectives.front().remaining = 0;
+    for (int i = 0; i < int(small.pieces.size()); ++i)
+        if (small.playable(i)) small.pieces[i] = Piece(0, Power::Stone);
+    small.pieces[matches.front()] = Piece(2, Power::Plain);
+    small.moves = 4;
+    int count = 0, shots = 0;
+    for (int i = 0;; ++i) {
+        assert(i < 100);
+        auto s = small.advanceVictory();
+        if (s.kind == VictoryStep::Kind::Done) break;
+        if (s.kind == VictoryStep::Kind::Charge) ++count;
+        if (s.kind == VictoryStep::Kind::Blast && s.wave.fired) ++shots;
+    }
+    assert(count == 4 && shots == 4 && small.moves == 0);
+    Puzzle lastMove(paint, 8);
+    lastMove.objectives.front().remaining = 0;
+    lastMove.moves = 0;
+    lastMove.pieces[matches.front()] = Piece(2, Power::Bomb);
+    auto lastBlast = lastMove.advanceVictory();
+    assert(lastBlast.kind == VictoryStep::Kind::Blast && lastBlast.wave.fired && lastMove.moves == 0);
+    while (lastMove.advanceVictory().kind != VictoryStep::Kind::Done) assert(!lastMove.moves);
 
     auto masks=level;
     masks.originalCells[2].frost=1;

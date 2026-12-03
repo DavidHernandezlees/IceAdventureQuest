@@ -184,7 +184,8 @@ Wave Puzzle::resolve(int depth) {
             p = Power::Bomb;
         else if (group.longest == 4)
             p = group.across ? Power::Row : Power::Column;
-        if (p == Power::Plain)
+        // Bonus refills may match and score, but only unused moves mint new bonus powers.
+        if (p == Power::Plain || victory != VictoryPhase::Waiting)
             continue;
         int anchor = group.cells[group.cells.size() / 2];
         for (int i : {last.first, last.second})
@@ -410,14 +411,83 @@ bool Puzzle::won() const {
     if (layout.original()) return icequest::goalsComplete(objectives);
     return iceLeft == 0 && std::all_of(remaining.begin(), remaining.end(), [](int v) { return v == 0; });
 }
-int Puzzle::finishScore() const {
-    if (layout.original()) {
-        if (!won() || resolving) return score;
-        // MatchGameLayer::endBonusTime(true) fast-forwards the original victory bonus.
-        int specials = int(std::count_if(pieces.begin(),pieces.end(),[](const Piece &p){return p.special();}));
-        return score + 10000*(moves+specials);
+VictoryStep Puzzle::advanceVictory() {
+    VictoryStep step;
+    if (victory == VictoryPhase::Waiting) {
+        if (timed() || outcome() != icequest::Outcome::Won) return step;
+        victory = VictoryPhase::Detonate;
     }
-    return score + (won() ? moves * 300 : 0);
+    while (victory != VictoryPhase::Finished) {
+        if (victory == VictoryPhase::Settle) {
+            // A monochrome custom refill could otherwise cascade forever.
+            if (victoryDepth <= 16) {
+                step.wave = resolve(victoryDepth++);
+                if (!step.wave.hit.empty()) {
+                    step.kind = VictoryStep::Kind::Blast;
+                    return step;
+                }
+            }
+            resolving = false;
+            victory = VictoryPhase::Detonate;
+        }
+        if (victory == VictoryPhase::Detonate || victory == VictoryPhase::Impact) {
+            int target = impactCell;
+            if (victory == VictoryPhase::Detonate) {
+                for (int i = 0; i < int(pieces.size()); ++i)
+                    if (playable(i) && !locked(i) && pieces[i].special()) { target = i; break; }
+            }
+            if (target >= 0) {
+                step.cell = target;
+                boosterTarget = target;
+                step.wave = resolve(0);
+                step.kind = VictoryStep::Kind::Blast;
+                impactCell = -1;
+                victoryDepth = 1;
+                victory = VictoryPhase::Settle;
+                return step;
+            }
+            victory = VictoryPhase::Charge;
+        }
+        if (moves == 0) { victory = VictoryPhase::Finished; break; }
+
+        std::vector<int> eligible, terrain;
+        bool armed = false;
+        for (int i = 0; i < int(pieces.size()); ++i) {
+            if (!playable(i)) continue;
+            if (!locked(i) && pieces[i].special()) armed = true;
+            if (!locked(i) && pieces[i].power == Power::Plain && pieces[i].color)
+                eligible.push_back(i);
+            else if (locked(i) || pieces[i].blocker())
+                terrain.push_back(i);
+        }
+        if (eligible.empty() && armed) { victory = VictoryPhase::Detonate; continue; }
+        --moves;
+        step.kind = VictoryStep::Kind::Charge;
+        if (eligible.empty()) {
+            // No ordinary gem is exposed. Send this move directly into the terrain.
+            if (terrain.empty())
+                for (int i = 0; i < int(pieces.size()); ++i) if (playable(i)) terrain.push_back(i);
+            if (terrain.empty()) { victory = VictoryPhase::Finished; return {}; }
+            step.cell = terrain[std::uniform_int_distribution<int>(0, int(terrain.size()) - 1)(rng)];
+            impactCell = step.cell;
+            victory = VictoryPhase::Impact;
+        } else {
+            step.cell = eligible[std::uniform_int_distribution<int>(0, int(eligible.size()) - 1)(rng)];
+            const Power options[] = {Power::Row, Power::Column, Power::Bomb};
+            pieces[step.cell].power = options[std::uniform_int_distribution<int>(0, 2)(rng)];
+            if (moves == 0) victory = VictoryPhase::Detonate;
+        }
+        return step;
+    }
+    return step;
+}
+int Puzzle::finishScore() const {
+    if (timed() && won() && !resolving) {
+        // Timed stages keep their existing time bonus.
+        int specials = int(std::count_if(pieces.begin(), pieces.end(), [](const Piece &p){return p.special();}));
+        return score + 10000 * (moves + specials);
+    }
+    return score;
 }
 int Puzzle::finishCoins(bool firstClear) const {
     if (!layout.original() || !won() || resolving) return 0;

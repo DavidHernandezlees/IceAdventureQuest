@@ -223,15 +223,13 @@ Node *GameScene::drawPiece(int i) {
     case Power::Drop: file=StringUtils::format("drop_%d.png",p.strength); break;
     case Power::Jar: file=p.color ? StringUtils::format("pot-%d.png",p.color-1) : "pot-normal.png"; break;
     case Power::Rainbow: file="rainbow_big.png"; break;
+    case Power::Row: file="Rocket1_H_01.png"; break;
+    case Power::Column: file="Rocket1_V_01.png"; break;
     case Power::Bomb: file=StringUtils::format("block_bomb_%d.png",p.color-1); break;
     case Power::Plane: file=StringUtils::format("plane%d.png",p.color); break;
     default: file=StringUtils::format("block_%d.png",p.color-1); break;
     }
     gameUI::picture(n, file, 0, 0, cell * .97f);
-    if (p.power == Power::Column || p.power == Power::Row) {
-        auto stripe = gameUI::picture(n, "Line.png", 0, 0, cell*.57f);
-        if (stripe && p.power == Power::Column) stripe->setRotation(90);
-    }
     if (game->locked(i)) {
         std::string cover=game->cage[i] ? StringUtils::format("prison_%d.png",std::min(2,game->cage[i]))
                                         : StringUtils::format("ice_%d.png",game->frost[i]);
@@ -470,7 +468,9 @@ void GameScene::swapTiles(int a, int b) {
                                nullptr));
 }
 void GameScene::playCrushEffect(const ice::Crush &crush) {
-    const auto file = crushFile(crush.piece);
+    playBoardEffect(crushFile(crush.piece), crush.cell, crush.piece.special() ? 1 : 0);
+}
+void GameScene::playBoardEffect(const std::string &file, int cellIndex, int z) {
     auto it = effectFiles.find(file);
     if (it == effectFiles.end())
         it = effectFiles.emplace(file, FileUtils::getInstance()->getDataFromFile(file)).first;
@@ -482,9 +482,9 @@ void GameScene::playCrushEffect(const ice::Crush &crush) {
 
     // The CSB animates its own child coordinates. Keep board placement independent.
     auto anchor = Node::create();
-    anchor->setPosition(center(crush.cell));
+    anchor->setPosition(center(cellIndex));
     anchor->setScale(cell * .97f / 70.f); // Original gem sprites are 70 design pixels.
-    effects->addChild(anchor, crush.piece.special() ? 1 : 0);
+    effects->addChild(anchor, z);
     anchor->addChild(clip);
     clip->runAction(timeline);
     timeline->gotoFrameAndPlay(0, false);
@@ -557,6 +557,9 @@ void GameScene::cascade(int depth) {
         done();
         return;
     }
+    animateWave(wave, [this, depth] { cascade(depth + 1); });
+}
+void GameScene::animateWave(const ice::Wave &wave, const std::function<void()> &next) {
     gameUI::effect(wave.fired ? "Break-Bomb" : wave.cracked ? "Break-Ice" : "Break-Block");
     animateCollections(wave);
     for (const auto &crush : wave.crushed)
@@ -574,7 +577,7 @@ void GameScene::cascade(int depth) {
     for (int i : wave.hit)
         sprites[i]->runAction(
             Sequence::create(ScaleTo::create(.065f, 1.15f), ScaleTo::create(.11f, .05f), nullptr));
-    runAction(Sequence::create(DelayTime::create(.18f), CallFunc::create([this, wave, depth] {
+    runAction(Sequence::create(DelayTime::create(.18f), CallFunc::create([this, wave, next] {
                                    drawPieces();
                                    refresh();
                                    for (auto fall : wave.falls) {
@@ -591,7 +594,7 @@ void GameScene::cascade(int depth) {
                                    }
                                    runAction(Sequence::create(
                                        DelayTime::create(.22f),
-                                       CallFunc::create([this, depth] { cascade(depth + 1); }),
+                                       CallFunc::create(next),
                                        nullptr));
                                }),
                                nullptr));
@@ -688,8 +691,12 @@ void GameScene::dialog(bool finished) {
         drawTargets(layout->getChildByName("TargetNodeBox"), game->objectives);
         return;
     }
-    const int stars = game->stars();
-    const int score = game->finishScore();
+    // Settle a copy with the same board and RNG so closing or skipping the
+    // interlude awards exactly the result that playing every wave would show.
+    ice::Puzzle settled = *game;
+    while (settled.advanceVictory().kind != ice::VictoryStep::Kind::Done) {}
+    const int score = settled.finishScore();
+    const int stars = settled.stars();
     const bool firstClear = stage == gameUI::unlocked() && gameUI::best(stage, "score") == 0;
     const int bonus = game->finishCoins(firstClear);
     const int before = market::wallet().gold;
@@ -732,7 +739,7 @@ void GameScene::playVictoryRide(Node *results, int stars, int before, int bonus)
     gameUI::effect("Pop-BonusTime");
 
     rider->setAnimation(0, "collect_show", false);
-    auto idle = rider->addAnimation(0, "collect_idle", false);
+    auto idle = rider->addAnimation(0, "collect_idle", true);
     auto tally = static_cast<ui::Text *>(layout->getChildByName("lbl_coin"));
     Vec2 tallyPosition = convertToNodeSpace(layout->convertToWorldSpace(tally->getPosition()));
     tally->retain();
@@ -740,22 +747,77 @@ void GameScene::playVictoryRide(Node *results, int stars, int before, int bonus)
     addChild(tally, rider->getLocalZOrder() + 1);
     tally->release();
     tally->setPosition(tallyPosition);
-    rider->setTrackStartListener(idle, [tally, bonus](spTrackEntry *) {
+    auto skip = static_cast<ui::Button *>(layout->getChildByName("btn_skip"));
+    Vec2 skipPosition = modal->convertToNodeSpace(layout->convertToWorldSpace(skip->getPosition()));
+    skip->retain();
+    skip->removeFromParent();
+    modal->addChild(skip);
+    skip->release();
+    skip->setPosition(skipPosition);
+    skip->setVisible(true);
+    skip->addClickEventListener([this, skip](Ref *) {
+        skipVictory = true;
+        skip->setVisible(false);
+    });
+
+    auto finish = [this, rider, results, stars, before, bonus, skip, tally] {
+        skip->setVisible(false);
+        tally->setVisible(false);
+        auto exit = rider->setAnimation(0, "collect_out", false);
+        rider->setTrackCompleteListener(exit, [this, rider, results, stars, before, bonus](spTrackEntry *) {
+            // Remove the actor after Spine finishes dispatching the event.
+            rider->runAction(Sequence::create(CallFunc::create([this, results, stars, before, bonus] {
+                board->setVisible(false);
+                hud->setVisible(false);
+                modal->setOpacity(180);
+                results->setVisible(true);
+                gameUI::effect("Pop-Complete");
+                celebrate(results, stars);
+                showWinCoins(results, before, bonus);
+            }), RemoveSelf::create(), nullptr));
+        });
+    };
+    rider->setTrackStartListener(idle, [this, tally, bonus, finish](spTrackEntry *) {
         tally->setString(std::to_string(bonus));
         tally->setVisible(true);
+        runAction(Sequence::create(DelayTime::create(.35f),
+            CallFunc::create([this, finish] { advanceVictory(finish); }), nullptr));
     });
-    auto exit = rider->addAnimation(0, "collect_out", false);
-    rider->setTrackStartListener(exit, [tally](spTrackEntry *) { tally->setVisible(false); });
-    rider->setTrackCompleteListener(exit, [this, rider, results, stars, before, bonus](spTrackEntry *) {
-        // Remove the actor after Spine finishes dispatching the event.
-        rider->runAction(Sequence::create(CallFunc::create([this, results, stars, before, bonus] {
-            board->setVisible(false);
-            hud->setVisible(false);
-            modal->setOpacity(180);
-            results->setVisible(true);
-            gameUI::effect("Pop-Complete");
-            celebrate(results, stars);
-            showWinCoins(results, before, bonus);
-        }), RemoveSelf::create(), nullptr));
-    });
+}
+
+void GameScene::advanceVictory(const std::function<void()> &finish) {
+    if (skipVictory) { finish(); return; }
+    auto step = game->advanceVictory();
+    if (step.kind == ice::VictoryStep::Kind::Done) { finish(); return; }
+
+    auto next = [this, finish] { advanceVictory(finish); };
+    if (step.kind == ice::VictoryStep::Kind::Blast) {
+        if (step.cell >= 0 && !step.wave.fired)
+            playBoardEffect("effect/explode_bomb_new.csb", step.cell, 1);
+        animateWave(step.wave, next);
+        return;
+    }
+
+    // The moves dial and the board have different parents in GameScene.csb.
+    auto dial = hud->getChildByName("lbl_move");
+    Vec2 src = effects->convertToNodeSpace(hud->convertToWorldSpace(dial->getPosition()));
+    Vec2 dst = center(step.cell);
+    caption(hud, "lbl_move", std::to_string(game->moves));
+    ccBezierConfig path;
+    path.controlPoint_1 = src + Vec2(dst.x < src.x ? -68 : 68, -90);
+    path.controlPoint_2 = dst + Vec2(0, 105);
+    path.endPosition = dst;
+    for (int i = 0; i < 3; ++i) {
+        auto spark = gameUI::picture(effects, "star_bonus.png", src.x, src.y, cell*(.15f + .12f*i));
+        if (!spark) continue;
+        spark->setOpacity(115 + i*70);
+        spark->runAction(Sequence::create(DelayTime::create(.018f*(2-i)),
+            EaseSineIn::create(BezierTo::create(.18f, path)), RemoveSelf::create(), nullptr));
+    }
+    int target = step.cell;
+    runAction(Sequence::create(DelayTime::create(.21f), CallFunc::create([this, target] {
+        sprites[target]->removeFromParent();
+        sprites[target] = drawPiece(target);
+        playBoardEffect("effect/convert_special.csb", target, 1);
+    }), DelayTime::create(.045f), CallFunc::create(next), nullptr));
 }
