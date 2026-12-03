@@ -62,6 +62,12 @@ bool GameScene::start(int n) {
     }
     controls = layout->getChildByName("bottom_bar");
     controls->setPositionY(22);
+    const auto &wallet = market::wallet();
+    auto pet = gameUI::makePenguin(wallet.pet);
+    gameUI::setPenguinHat(pet, wallet.hats[wallet.pet]);
+    pet->setScale(.39f);
+    controls->getChildByName("pet_pos")->addChild(pet);
+    pet->setAnimation(0, "idle1", true);
     const char *icons[]={"Item_1.png","Item_2.png","Item_line.png","Item_3.png"};
     for (int i=0; i<4; ++i) {
         auto node=controls->getChildByName(StringUtils::format("booster%d",i+1));
@@ -624,13 +630,8 @@ void GameScene::dialog(bool finished) {
     }
     const bool win = finished && game->won();
     finishedDialog = finished;
-    controls->setVisible(false);
     if (guide) guide->setVisible(false);
-    if (win) {
-        board->setVisible(false);
-        hud->setVisible(false);
-    }
-    modal = LayerColor::create(win ? Color4B(0, 0, 0, 180) : Color4B(7, 22, 46, 180), 720, 1280);
+    modal = LayerColor::create(win ? Color4B(0, 0, 0, 0) : Color4B(7, 22, 46, 180), 720, 1280);
     addChild(modal, 10);
     const std::string file = !finished ? "PauseDlg" : win ? "GameWinDlg" : "GameLoseDlg";
     auto layout = CSLoader::createNode("dialog/" + file + ".csb");
@@ -671,7 +672,7 @@ void GameScene::dialog(bool finished) {
         effects->addEventListener(updateAudio);
         return;
     }
-    gameUI::effect(win ? "Pop-Complete" : "Pop-Failed");
+    if (!win) gameUI::effect("Pop-Failed");
     bind("btn_close", map);
     caption(layout, "lbl_level", gameUI::tr("level") + " " + gameUI::stageLabel(stage));
     if (!win) {
@@ -692,8 +693,9 @@ void GameScene::dialog(bool finished) {
     caption(layout, "lbl_score", std::to_string(score));
     fitValue(layout->getChildByName("lbl_score"), 118);
     if (gameUI::lang() != "en") caption(layout, "Text_3", gameUI::tr("score"));
-    celebrate(layout, stars);
-    showWinCoins(layout, before, market::wallet().gold - before);
+    // Commit the win before playing the interlude, even if the app is closed.
+    layout->setVisible(false);
+    playVictoryRide(layout, stars, before, market::wallet().gold - before);
     auto next = static_cast<ui::Button *>(layout->getChildByName("btn_continue"));
     caption(next, "Text_2", gameUI::tr(paid ? "continue" : "retry"));
     if (!paid) gameUI::label(layout, gameUI::tr("saveError"), 25, 360, 118);
@@ -704,5 +706,37 @@ void GameScene::dialog(bool finished) {
         }
         if (stage == gameUI::levelCount()) gameUI::go(MainMenuScene::world(stage));
         else gameUI::go(createStage(stage + 1));
+    });
+}
+
+void GameScene::playVictoryRide(Node *results, int stars, int before, int bonus) {
+    // Only roleR has a unicycle. Keep the selected pet for play and the podium.
+    auto anchor = controls->getChildByName("pet_pos");
+    anchor->setVisible(false);
+    auto rider = gameUI::makePenguin(0);
+    gameUI::setPenguinHat(rider, market::wallet().hats[0]);
+    addChild(rider, modal->getLocalZOrder() + 1);
+    rider->setPosition(convertToNodeSpace(anchor->convertToWorldSpace(Vec2::ZERO)));
+    rider->setScale(.39f);
+    modal->runAction(FadeTo::create(.35f, 158));
+    // The clip moves 646 units to the right. Leave space for the whole
+    // wheel and rider at both ends, above the booster tray.
+    rider->runAction(EaseSineInOut::create(Spawn::create(
+        MoveTo::create(.55f, Vec2(172, 252)), ScaleTo::create(.55f, .56f), nullptr)));
+    rider->setTimeScale(.72f);
+    auto ride = rider->setAnimation(0, "collect_out", false);
+    rider->setTrackCompleteListener(ride, [this, rider, results, stars, before, bonus](spTrackEntry *) {
+        // Wait for the last animation frame, then hand off outside the Spine update.
+        rider->runAction(Sequence::create(FadeOut::create(.2f), CallFunc::create(
+            [this, results, stars, before, bonus] {
+                controls->setVisible(false);
+                board->setVisible(false);
+                hud->setVisible(false);
+                modal->setOpacity(180);
+                results->setVisible(true);
+                gameUI::effect("Pop-Complete");
+                celebrate(results, stars);
+                showWinCoins(results, before, bonus);
+            }), RemoveSelf::create(), nullptr));
     });
 }

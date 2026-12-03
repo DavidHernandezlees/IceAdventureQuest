@@ -21,6 +21,7 @@ class GameScene : public cocos2d::Scene {
     int flying = 0;
     bool waitingForGoals = false;
     void dialog(bool finished);
+    void playVictoryRide(cocos2d::Node *results, int stars, int before, int bonus);
     void hint();
     void showTutorial();
     int cellAt(const cocos2d::Vec2 &world) const;
