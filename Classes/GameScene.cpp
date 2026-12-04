@@ -13,6 +13,47 @@
 USING_NS_CC;
 using ice::Power;
 namespace {
+constexpr float meterStarScale = .68f;
+
+ParticleSystemQuad *starParticles(Node *parent, const char *file, Vec2 position) {
+    auto particles = ParticleSystemQuad::create(file);
+    if (!particles) return nullptr;
+    particles->setPosition(position);
+    particles->setPositionType(ParticleSystem::PositionType::FREE);
+    // The flying emitter lives with its carrier, including gaps between sparks.
+    particles->setAutoRemoveOnFinish(particles->getDuration() != ParticleSystem::DURATION_INFINITY);
+    parent->addChild(particles);
+    return particles;
+}
+
+void launchStar(Node *parent, Vec2 start, Vec2 end, float width, const std::function<void()> &land) {
+    auto carrier = Node::create();
+    carrier->setPosition(start);
+    parent->addChild(carrier, 20);
+    auto trail = starParticles(carrier, "effect/particle/bonus_flying.plist", Vec2::ZERO);
+    auto star = gameUI::picture(carrier, "Icon_star_gold2.png", 0, 0, width);
+    if (star) {
+        star->setLocalZOrder(1);
+        float scale = star->getScaleX();
+        star->setScale(scale * .36f);
+        star->runAction(Sequence::create(EaseBackOut::create(ScaleTo::create(.17f, scale)),
+            ScaleTo::create(.45f, scale * .78f), nullptr));
+    }
+    ccBezierConfig path;
+    float bow = end.x < start.x ? -62.f : 62.f;
+    path.controlPoint_1 = start + Vec2(bow, -90);
+    path.controlPoint_2 = end + Vec2(-bow * .45f, 82);
+    path.endPosition = end;
+    carrier->runAction(Sequence::create(DelayTime::create(.17f),
+        EaseSineInOut::create(BezierTo::create(.45f, path)),
+        CallFunc::create([carrier, trail, star, land] {
+            if (star) star->setVisible(false);
+            if (trail) trail->stopSystem();
+            starParticles(carrier, "effect/particle/bonus_convert.plist", Vec2::ZERO);
+            land();
+        }), DelayTime::create(.8f), RemoveSelf::create(), nullptr));
+}
+
 std::string crushFile(const ice::Piece &piece) {
     if (piece.power == Power::Bomb) return "effect/explode_bomb_new.csb";
     if (piece.power == Power::Rainbow) return "effect/explode_rainbow.csb";
@@ -189,11 +230,59 @@ bool GameScene::start(int n) {
     }
     scheduleUpdate();
     busy = true;
-    cascade(0);
+    playBoardEntrance();
     return true;
 }
+
+void GameScene::playBoardEntrance() {
+    auto slideIn = [](Node *panel, float offset) {
+        Vec2 rest = panel->getPosition();
+        panel->setPosition(rest + Vec2(0, offset));
+        panel->runAction(EaseBackOut::create(MoveTo::create(.48f, rest)));
+    };
+    slideIn(hud, 190.f);
+    slideIn(controls, -210.f);
+    floor->setCascadeOpacityEnabled(true);
+    floor->setOpacity(0);
+    floor->runAction(Sequence::create(DelayTime::create(.12f), FadeIn::create(.30f), nullptr));
+
+    auto frames = SpriteFrameCache::getInstance();
+    frames->addSpriteFramesWithFile("images/plist/img_effect.plist");
+    auto spark = frames->getSpriteFrameByName("images/plist/img_effect/Spark.png");
+    float lastLanding = 0;
+    for (int i = 0; i < int(sprites.size()); ++i) {
+        auto tile = sprites[i];
+        if (!tile) continue;
+        int column = i % game->width - firstColumn;
+        int row = i / game->width - (lastRow - visibleRows + 1);
+        float delay = .18f + .042f * row + .022f * column;
+        Vec2 rest = center(i);
+        tile->setVisible(false);
+        tile->setScale(.54f);
+        tile->setPosition(rest + Vec2(0, cell * .8f));
+        tile->runAction(Sequence::create(DelayTime::create(delay), Show::create(),
+            Spawn::create(EaseSineIn::create(MoveTo::create(.20f, rest)),
+                          ScaleTo::create(.20f, 1.04f, .94f), nullptr),
+            EaseBackOut::create(ScaleTo::create(.14f, 1)), nullptr));
+        lastLanding = std::max(lastLanding, delay + .34f);
+        if (spark && (column + row * 2) % 5 == 0) {
+            auto glint = Sprite::createWithSpriteFrame(spark);
+            glint->setPosition(cell * .18f, cell * .22f);
+            glint->setBlendFunc(BlendFunc::ADDITIVE);
+            glint->setOpacity(0);
+            glint->setScale(.25f);
+            tile->addChild(glint, 1);
+            glint->runAction(Sequence::create(DelayTime::create(delay + .18f),
+                Spawn::create(FadeIn::create(.08f), ScaleTo::create(.08f, .65f), nullptr),
+                FadeOut::create(.18f), RemoveSelf::create(), nullptr));
+        }
+    }
+    runAction(Sequence::create(DelayTime::create(std::max(.48f, lastLanding) + .02f),
+        CallFunc::create([this] { entering = false; cascade(0); }), nullptr));
+}
+
 void GameScene::update(float dt) {
-    if (modal || waitingForGoals || game->moves == 0) return;
+    if (entering || modal || waitingForGoals || game->moves == 0) return;
     if (!busy && !guide && selected < 0 && booster < 0) {
         idle += dt;
         if (idle >= 5.f) { idle = 0; hint(); }
@@ -311,30 +400,28 @@ void celebrate(Node *layout, Node *hud, int stars) {
     layout->getChildByName("Node_2")->addChild(mascot);
     mascot->setAnimation(0, "win", true);
 
+    Vec2 rest = layout->getPosition();
+    layout->setPosition(rest + Vec2(0, -74));
+    layout->runAction(EaseBackOut::create(MoveTo::create(.34f, rest)));
     for (int i = 1; i <= 3; ++i) {
         auto star = layout->getChildByName(StringUtils::format("star%d", i));
-        star->setVisible(i <= stars);
+        star->setVisible(false);
         if (i > stars) continue;
         const float scale = star->getScale();
-        star->setScale(0);
         auto marker = hud->getChildByName(StringUtils::format("star_done%d", i));
-        Vec2 start = layout->convertToNodeSpace(marker->getParent()->convertToWorldSpace(marker->getPosition()));
-        Vec2 end = star->getPosition();
-        auto flight = gameUI::picture(layout, "Icon_star_gold2.png", start.x, start.y, 46);
-        float delay = .16f * (i - 1);
-        if (flight) {
-            flight->setLocalZOrder(20);
-            ccBezierConfig path;
-            path.controlPoint_1 = start + Vec2(0, -100);
-            path.controlPoint_2 = end + Vec2(0, 90);
-            path.endPosition = end;
-            flight->runAction(Sequence::create(DelayTime::create(delay),
-                EaseSineInOut::create(BezierTo::create(.46f, path)), RemoveSelf::create(), nullptr));
-        }
-        star->runAction(Sequence::create(DelayTime::create(delay + .46f),
-            CallFunc::create([i] { gameUI::effect("Star-Rating" + std::to_string(i)); }),
-            EaseBackOut::create(ScaleTo::create(.32f, scale)), nullptr));
+        layout->runAction(Sequence::create(DelayTime::create(.35f + .24f * (i - 1)),
+            CallFunc::create([layout, hud, marker, star, scale, i] {
+                Vec2 start = layout->convertToNodeSpace(hud->convertToWorldSpace(marker->getPosition()));
+                launchStar(layout, start, star->getPosition(), 108.f, [star, scale, i] {
+                    star->setVisible(true);
+                    star->setScale(scale * .74f);
+                    star->runAction(EaseBackOut::create(ScaleTo::create(.32f, scale)));
+                    gameUI::effect("Star-Rating" + std::to_string(i));
+                });
+            }), nullptr));
     }
+    layout->runAction(Sequence::create(DelayTime::create(.54f + .24f * std::max(0, stars - 1)),
+        CallFunc::create([hud] { hud->setVisible(false); }), nullptr));
 }
 
 bool creditWinCoins(int amount) {
@@ -420,8 +507,8 @@ void GameScene::initScoreMeter() {
         auto gray = hud->getChildByName("star_undone" + std::to_string(i));
         auto gold = hud->getChildByName("star_done" + std::to_string(i));
         gold->setPosition(gray->getPosition());
-        gray->setScale(.51f);
-        gold->setScale(.54f);
+        gray->setScale(.63f);
+        gold->setScale(meterStarScale);
     }
 }
 
@@ -451,8 +538,10 @@ void GameScene::updateScoreMeter(int score) {
         gold->setVisible(i <= earned);
         if (visibleStars >= 0 && i > visibleStars && i <= earned) {
             gold->stopAllActions();
-            gold->setScale(.18f);
-            gold->runAction(EaseBackOut::create(ScaleTo::create(.36f, .54f)));
+            gold->setScale(meterStarScale * .55f);
+            gold->runAction(Sequence::create(EaseBackOut::create(ScaleTo::create(.20f, .94f)),
+                                             ScaleTo::create(.18f, meterStarScale), nullptr));
+            starParticles(hud, "effect/particle/chameleon_show_yellow.plist", gold->getPosition());
         }
     }
     if (visibleStars >= 0 && earned > visibleStars) gameUI::effect("Show-Star");
@@ -890,7 +979,6 @@ void GameScene::playVictoryRide(Node *results, int stars, int before, int bonus)
             // Remove the actor after Spine finishes dispatching the event.
             rider->runAction(Sequence::create(CallFunc::create([this, results, stars, before, bonus] {
                 board->setVisible(false);
-                hud->setVisible(false);
                 modal->setOpacity(180);
                 results->setVisible(true);
                 gameUI::effect("Pop-Complete");
@@ -920,27 +1008,16 @@ void GameScene::advanceVictory(const std::function<void()> &finish) {
         return;
     }
 
-    // The moves dial and the board have different parents in GameScene.csb.
-    auto dial = hud->getChildByName("lbl_move");
-    Vec2 src = effects->convertToNodeSpace(hud->convertToWorldSpace(dial->getPosition()));
-    Vec2 dst = center(step.cell);
+    // The last lit socket is the launch point. A win below the first score
+    // threshold uses the first gray socket without awarding a rating star.
+    auto marker = hud->getChildByName("star_undone" + std::to_string(std::max(1, visibleStars)));
+    Vec2 src = effects->convertToNodeSpace(hud->convertToWorldSpace(marker->getPosition()));
     caption(hud, "lbl_move", std::to_string(game->moves));
-    ccBezierConfig path;
-    path.controlPoint_1 = src + Vec2(dst.x < src.x ? -68 : 68, -90);
-    path.controlPoint_2 = dst + Vec2(0, 105);
-    path.endPosition = dst;
-    for (int i = 0; i < 3; ++i) {
-        auto spark = gameUI::picture(effects, "Icon_star_gold2.png", src.x, src.y, cell*(.22f + .18f*i));
-        if (!spark) continue;
-        spark->setLocalZOrder(5);
-        spark->setOpacity(115 + i*70);
-        spark->runAction(Sequence::create(DelayTime::create(.018f*(2-i)),
-            EaseSineInOut::create(BezierTo::create(.36f, path)), RemoveSelf::create(), nullptr));
-    }
     int target = step.cell;
-    runAction(Sequence::create(DelayTime::create(.40f), CallFunc::create([this, target] {
+    launchStar(effects, src, center(target), cell * 1.12f, [this, target, next] {
         sprites[target]->removeFromParent();
         sprites[target] = drawPiece(target);
         playBoardEffect("effect/convert_special.csb", target, 1);
-    }), DelayTime::create(.045f), CallFunc::create(next), nullptr));
+        runAction(Sequence::create(DelayTime::create(.05f), CallFunc::create(next), nullptr));
+    });
 }

@@ -10,6 +10,7 @@ class GameScene : public cocos2d::Scene {
 
   private:
     bool start(int stage);
+    void playBoardEntrance();
     void refresh();
     void initScoreMeter();
     void updateScoreMeter(int score);
@@ -46,7 +47,7 @@ class GameScene : public cocos2d::Scene {
     float elapsed = 0, idle = 0;
     float cell = 0;
     int firstColumn = 0, lastRow = 0, visibleColumns = 0, visibleRows = 0;
-    bool busy = false, finishedDialog = false;
+    bool entering = true, busy = false, finishedDialog = false;
     cocos2d::Vec2 touchStart;
     cocos2d::Node *effects = nullptr;
     std::map<std::string, cocos2d::Data> effectFiles;
