@@ -38,7 +38,7 @@ int Rewards::roomPrice(const RoomDesign &next, int mapLevel) const {
 }
 
 bool Rewards::applyRoom(const RoomDesign &next, int mapLevel, int approvedCoins, int roomIndex) {
-    if (roomIndex < 0 || roomIndex >= houseRoomCount) return false;
+    if (!roomUnlocked(roomIndex,mapLevel)) return false;
     const int price = roomPrice(next,mapLevel);
     if (price < 0 || price != approvedCoins || price > gold) return false;
     (roomIndex == 0 ? design : otherRooms[roomIndex-1]) = next;
@@ -176,6 +176,21 @@ std::string Rewards::encode(unsigned revision) const {
     w.EndArray(); w.EndArray();
     return buf.GetString();
 }
+// Exact stock layouts shipped in 1.9.9. Only these untouched rooms get new
+// furniture on upgrade. A moved piece, finish change or empty room is a user edit.
+static bool previousStarter(int index,const RoomDesign &layout) {
+    static const RoomDesign stock[]={
+        {0,{{Chair,303,150},{Rug,330,56},{Lamp,568,198},{Art,467,468},
+            {SledBench,194,275},{PenguinPlush,454,76},{SnowFir,383,306}}},
+        {1,{{Rug,355,58,110},{Bed,286,138,105},{Wardrobe,323,290,87},
+            {Lamp,83,235,72},{Stool,460,72,86},{Clock,467,584,80}}},
+        {3,{{Rug,358,55,105},{Chair,152,123,82},{Chair,565,123,82,0,true},
+            {Table,354,105,82},{Plant,370,280,92},{Art,459,456}}},
+        {2,{{Books,333,294,92},{Desk,218,240,95},{Rug,282,37,95},
+            {Stool,210,151,90},{Chair,521,56,66},{Plant,74,112,84}}}
+    };
+    return index>=0 && index<4 && layout==stock[index];
+}
 bool Rewards::decode(const std::string &json, unsigned &revision) {
     rapidjson::Document d;
     d.Parse(json.c_str());
@@ -234,7 +249,12 @@ bool Rewards::decode(const std::string &json, unsigned &revision) {
                 if (hasRotation) piece.turns=p[6].GetInt();
                 else if (piece.onWall()) piece.flipped=false; // Legacy wall facing was encoded by x.
             }
-            return r.applyRoom(room,1,0,index);
+            // Restoring an existing layout must neither unlock it nor charge for it.
+            // The campaign frontier belongs to the map, not to this wallet.
+            if (r.roomPrice(room,1)!=0) return false;
+            if (slots==24 && decorSlots>=48 && previousStarter(index,room)) return true;
+            (index==0 ? r.design : r.otherRooms[index-1])=std::move(room);
+            return true;
         };
         if (!readRoom(d[24],0)) return false;
         if (d.Size()==26) {

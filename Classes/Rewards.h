@@ -31,9 +31,8 @@ struct Rewards {
         // Catalog geometry is fixed for this build. Fit the starter sets just once.
         static const auto starter=[] {
             std::array<RoomDesign,houseRoomCount> rooms{};
-            rooms[0]=villageLounge();
             for(int id=0;id<houseRoomCount;++id) {
-                if(id>0 && id<4) rooms[id]=furnished(roomSpecs[id].theme,id);
+                if(id<=Dining) rooms[id]=furnished(roomSpecs[id].theme,id);
                 rooms[id].theme=roomSpecs[id].theme;
             }
             return rooms;

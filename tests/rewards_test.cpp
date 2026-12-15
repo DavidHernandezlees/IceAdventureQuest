@@ -77,8 +77,48 @@ int main() {
     const auto oldRoom=room.design;
     for (int i=0;i<ice::themeCount;++i) assert(room.applyRoom(ice::furnished(i),1));
     assert(room.applyRoom(oldRoom,1) && room.gold==300);
+    // Saved IDs are independent of the unlock order. The map points at the
+    // next playable stage, so a player on the milestone has not yet cleared it.
+    ice::Rewards home;
+    assert(ice::houseRoomCount>=7 && ice::decorSlots>=48);
+    assert(!ice::roomUnlocked(-1,100) && !ice::roomUnlocked(ice::houseRoomCount,100));
+    assert(ice::roomUnlocked(ice::Lounge,1));
+    assert(ice::nextRoom(ice::Lounge,1)==ice::Lounge);
+    const int order[]={ice::Lounge,ice::Bedroom,ice::RightLounge,ice::Kitchen,
+                       ice::Bathroom,ice::Dining,ice::Study};
+    for(int i=1;i<7;++i) {
+        int id=order[i],level=ice::roomSpecs[id].clearLevel;
+        assert(level==i*10);
+        assert(!ice::roomUnlocked(id,1) && !ice::roomUnlocked(id,level));
+        assert(ice::roomUnlocked(id,level+1));
+        assert(ice::nextRoom(order[i-1],level)==ice::Lounge);
+        assert(ice::nextRoom(order[i-1],level+1)==id);
+        assert(ice::nextRoom(id,level+1)==ice::Lounge);
+        auto initial=home.encode(1);
+        auto change=home.room(id);
+        change.pieces.clear();
+        assert(!home.applyRoom(change,level,0,id));
+        change.pieces.emplace_back(ice::Sofa,270,205,80,1);
+        assert(!home.applyRoom(change,level,140,id));
+        assert(home.encode(1)==initial);
+        assert(home.applyRoom(change,level+1,140,id));
+        ice::Rewards copy;
+        assert(copy.decode(home.encode(2),revision) && copy.room(id)==change);
+        assert(!copy.applyRoom(home.room(id),1,0,id));
+        assert(home.decode(initial,revision));
+    }
+    for(int id=0;id<7;++id) {
+        const auto &layout=home.room(id);
+        assert(layout.pieces.size()>=5);
+        for(int j=0;j<int(layout.pieces.size());++j) {
+            assert(layout.pieces[j].valid() && ice::canPlace(layout,j,id));
+            assert(layout.pieces[j].kind>=ice::Cloud);
+        }
+    }
     ice::Rewards villa;
-    auto set=ice::furnished(3);
+    ice::RoomDesign set;
+    set.pieces={{ice::Rug,358,55,105},{ice::Chair,152,123,82},{ice::Chair,565,123,82,0,true},
+                {ice::Table,354,105,82},{ice::Plant,370,280,92},{ice::Art,459,456,100}};
     for (auto &item:set.pieces) item.style=1;
     // Two chairs, one purchase. Stale quotes and partial payment make no changes.
     const int total=60+100+70+45+50;
@@ -130,16 +170,16 @@ int main() {
     assert(house.gold==285 && house.starChests==2 && house.ownsDecor(ice::Chair,1));
     assert(lounge.pieces.size()==1 && lounge.pieces[0]==ice::PlacedItem(ice::Chair,303,150,100,1));
     bedroom.pieces.clear();
-    assert(house.applyRoom(bedroom,1,0,1));
+    assert(house.applyRoom(bedroom,61,0,1));
     dining.pieces.emplace_back(ice::Sofa,270,205,80,1);
-    assert(!house.applyRoom(dining,1,0,2) && house.gold==285);
-    assert(house.applyRoom(dining,1,140,2) && house.gold==145);
+    assert(!house.applyRoom(dining,61,0,2) && house.gold==285);
+    assert(house.applyRoom(dining,61,140,2) && house.gold==145);
     assert(house.design==lounge && house.room(3)==study && house.room(1)==bedroom);
-    assert(house.applyRoom(dining,1,0,3) && house.gold==145);
-    assert(!house.applyRoom(dining,1,0,ice::houseRoomCount));
+    assert(house.applyRoom(dining,61,0,3) && house.gold==145);
+    assert(!house.applyRoom(dining,61,0,ice::houseRoomCount));
     const auto encoded=house.encode(24);
     assert(restored.decode(encoded,revision) && revision==24);
-    for (int i=0;i<4;++i) assert(restored.room(i)==house.room(i));
+    for (int i=0;i<ice::houseRoomCount;++i) assert(restored.room(i)==house.room(i));
     auto broken=encoded;
     auto token=broken.rfind("270,205");
     broken.replace(token,7,"900,205");
@@ -240,7 +280,10 @@ int main() {
         assert(village.ownsDecor(k,0) && !village.ownsDecor(k,1));
         ice::RoomDesign testRoom;
         testRoom.pieces.emplace_back(k,360,112);
-        assert(ice::canPlace(testRoom,0) && village.applyRoom(testRoom,1,0,2));
+        testRoom.pieces.back().constrain();
+        if(testRoom.pieces.back().onWall())
+            ice::mount(testRoom.pieces.back(),{-.65f,0,1.21f},ice::North,0);
+        assert(ice::canPlace(testRoom,0) && village.applyRoom(testRoom,61,0,2));
         ice::Rewards loaded;
         assert(loaded.decode(village.encode(29),revision) && loaded.room(2)==testRoom);
     }
@@ -267,7 +310,7 @@ int main() {
         auto newRoom=village.room(4);
         newRoom.pieces.emplace_back(24,360,112);
         newRoom.pieces.back().constrain();
-        assert(village.applyRoom(newRoom,1,0,4));
+        assert(village.applyRoom(newRoom,61,0,4));
         assert(restored.decode(village.encode(26),revision) && restored.room(4)==newRoom);
     }
     // Four physical facings, independently mirrored, share one save across all views.
@@ -297,12 +340,22 @@ int main() {
                 assert(std::abs(q.x-anchor.x)<.035f && std::abs(q.y-anchor.y)<.035f);
                 assert(size.width==(r%2?originalSize.depth:originalSize.width));
             }
-            assert(village.applyRoom(room,1,0,1));
+            assert(village.applyRoom(room,61,0,1));
             assert(restored.decode(village.encode(34),revision) && restored.room(1)==room);
             ice::rotateItem(item,0);
         }
         assert(angles.size()==4 && item.turns==0);
     }
+    std::string original=v6;
+    original[1]='8';
+    original.replace(original.find("[0,[23"),std::string::npos,
+        "[0,[0,0,303,150,100,false,0],[1,0,330,56,100,false,0],[2,0,568,198,100,false,0],"
+        "[3,0,467,468,100,false,0],[16,0,194,275,100,false,0],[18,0,454,76,100,false,0],"
+        "[22,0,383,306,100,false,0]],[[1],[3],[2]]]");
+    assert(restored.decode(original,revision) && restored.design==home.design);
+    assert(restored.room(1).pieces.empty() && restored.ownsDecor(ice::CanvasTent,1));
+    original.replace(original.find("303,150"),3,"305");
+    assert(restored.decode(original,revision) && restored.design.pieces[0].x==305);
     auto v7=v6;v7[1]='7';
     assert(restored.decode(v7,revision) && restored.room(0).pieces[0].turns==0);
     auto badTurns=restored.encode(35);

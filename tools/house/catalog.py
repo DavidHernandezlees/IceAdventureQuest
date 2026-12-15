@@ -25,6 +25,9 @@ def validate(data):
             if not isinstance(name, str) or not (1 <= len(name.strip()) <= 64) or not all(c.isprintable() for c in name):
                 raise ValueError("Each name must have 1 to 64 printable characters.")
     for r in data["rooms"]:
+        level = r.get("clearLevel",0)
+        if type(level) is not int or not 0 <= level <= 82 or (r["id"]==0 and level):
+            raise ValueError("Choose a clear level from 0 to 82. The lounge always opens at 0.")
         if r["theme"] not in range(5):
             raise ValueError("Choose a room finish.")
     for i,hall in enumerate(data["hallways"]):

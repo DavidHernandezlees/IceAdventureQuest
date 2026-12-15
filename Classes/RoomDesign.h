@@ -36,10 +36,17 @@ struct RoomSpec {
     int doorCount;
     const WallOpening *windows;
     int windowCount;
+    int clearLevel; // Campaign level to complete. Zero means available from the start.
 };
 #include "HouseCatalog.inc"
 constexpr int decorSlots=sizeof(furnishings)/sizeof(*furnishings);
 constexpr int houseRoomCount=sizeof(roomSpecs)/sizeof(*roomSpecs);
+enum HomeRoom { Lounge, Bedroom, Kitchen, Study, RightLounge, Bathroom, Dining };
+enum HomePiece { Cloud=24, Reading, Wool, Travertine, Brass, Olive, Linen, Nightstand, Closet,
+    Sideboard, Media, Island, RangeHood, Sink, Fridge, Bath, Vanity, Toilet, OakTable,
+    OakChair, Library, Work, Print, Hearth };
+bool roomUnlocked(int roomId,int mapLevel);
+int nextRoom(int current,int mapLevel);
 extern const int decorUnlocks[decorStyles];
 int decorPrice(int kind,int style);
 struct PlacedItem {

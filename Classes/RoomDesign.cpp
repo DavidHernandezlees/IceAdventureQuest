@@ -75,40 +75,84 @@ void fitPreset(RoomDesign &room,int id) {
     }
 }
 }
-RoomDesign villageLounge() {
-    auto room=chalet();
-    room.pieces.emplace_back(SledBench,360,112);
-    setRoomPosition(room.pieces.back(),{-1.6f,1.91f,0},false);
-    room.pieces.emplace_back(PenguinPlush,360,112);
-    setRoomPosition(room.pieces.back(),{.94f,-1.51f,0},false);
-    room.pieces.emplace_back(SnowFir,360,112);
-    setRoomPosition(room.pieces.back(),{.24f,2.40f,0},false);
-    fitPreset(room,0);
-    return room;
+bool roomUnlocked(int id,int mapLevel) {
+    // Opening level N is not a win on N. The first 82 map slots are consecutive.
+    return id>=0 && id<houseRoomCount && (id==Lounge || mapLevel>roomSpecs[id].clearLevel);
 }
+int nextRoom(int current,int mapLevel) {
+    // Preserve old room IDs in the save, but navigate in progression order.
+    int first=-1,next=-1;
+    auto before=[](int a,int b) {
+        int left=roomSpecs[a].clearLevel,right=roomSpecs[b].clearLevel;
+        return left<right || (left==right && a<b);
+    };
+    for(int id=0;id<houseRoomCount;++id) if(roomUnlocked(id,mapLevel)) {
+        if(first<0 || before(id,first)) first=id;
+        if(before(current,id) && (next<0 || before(id,next))) next=id;
+    }
+    return next<0?first:next;
+}
+RoomDesign villageLounge() {return furnished(roomSpecs[Lounge].theme,Lounge);}
 RoomDesign furnished(int theme,int id) {
     RoomDesign d;
     d.theme=theme;
-    switch (theme) {
-    case 0:
-        d.pieces={{Rug,306,35,100},{Sofa,218,196,90},{Table,280,83,80},
-                  {Fire,301,289,88},{Art,462,505,85},{Plant,628,123,72}};
+    // Furniture anchors in metres. Orientation is measured clockwise from south.
+    auto put=[&](int kind,float x,float y,int turns=0,int scale=100) {
+        if(kind>=decorSlots)return;
+        d.pieces.emplace_back(kind,360,112,scale);
+        auto &piece=d.pieces.back();
+        piece.turns=turns;
+        setRoomPosition(piece,{x,y,0},false,id);
+    };
+    auto art=[&](Wall wall,float along,float z) {
+        if(Print>=decorSlots)return;
+        d.pieces.emplace_back(Print,480,450);
+        mount(d.pieces.back(),{along,along,z},wall,id);
+    };
+    switch(id) {
+    case Lounge:
+        put(Wool,-.60f,.43f,0,120);
+        put(Cloud,-.75f,1.8f);put(Travertine,-.63f,.46f);
+        put(Reading,-2.29f,-.25f,3);put(Brass,-2.54f,1.65f);
+        put(Olive,-2.69f,2.46f);put(Hearth,2.84f,1.47f,1);
+        put(Sideboard,-1.35f,-2.61f,2);art(North,-.73f,1.26f);
         break;
-    case 1:
-        d.pieces={{Rug,355,58,110},{Bed,286,138,105},{Wardrobe,323,290,87},
-                  {Lamp,83,235,72},{Stool,460,72,86},{Clock,467,584,80}};
+    case Bedroom:
+        put(Wool,-.79f,.20f,0,116);put(Linen,-.79f,1.27f);
+        put(Nightstand,-2.22f,1.99f);put(Nightstand,.64f,1.99f);
+        put(Closet,1.74f,2.07f,0,96);put(Sideboard,-.89f,-2.13f,2);
+        put(Olive,-2.09f,-1.88f);art(North,-.79f,1.43f);
         break;
-    case 2:
-        d.pieces={{Books,333,294,92},{Desk,218,240,95},{Rug,282,37,95},
-                  {Stool,210,151,90},{Chair,521,56,66},{Plant,74,112,84}};
+    case RightLounge:
+        put(Media,-2.52f,1.29f,3);put(Wool,-.46f,.82f,1,116);
+        put(Cloud,.99f,.82f,1);put(Travertine,-.48f,.85f,1);
+        put(Reading,-.43f,-1.42f,2);put(Brass,2.34f,.13f);
+        put(Olive,-2.26f,-2.20f);put(Library,1.95f,2.68f);
+        art(North,-1.44f,1.22f);
         break;
-    case 3:
-        d.pieces={{Rug,358,55,105},{Chair,152,123,82},{Chair,565,123,82,0,true},
-                  {Table,354,105,82},{Plant,370,280,92},{Art,459,456,100}};
+    case Kitchen:
+        put(RangeHood,-.74f,2.09f);put(Fridge,-2.53f,2.02f);
+        put(Sink,-2.75f,.12f,3);put(Island,-.12f,-.22f);
+        put(OakChair,-.75f,-1.23f,2);put(OakChair,.48f,-1.23f,2);
+        put(Olive,2.66f,-1.98f);put(Sideboard,2.91f,1.39f,1);
         break;
-    case 4:
-        d.pieces={{Mirror,460,498,95},{Dresser,300,288,102},{Bed,234,163,102},
-                  {Stool,493,134,89},{Plant,635,85,80},{Rug,318,37,108}};
+    case Bathroom:
+        put(Bath,-.11f,1.88f);put(Vanity,-1.21f,.35f,3);
+        put(Toilet,1.13f,.36f,1);put(Wool,.37f,.61f,0,52);
+        put(Olive,1.03f,-1.92f,0,85);break;
+    case Dining:
+        put(Wool,0,0,0,120);put(OakTable,0,0);
+        for(int i:{-1,1}) {
+            put(OakChair,i*.54f,.91f);put(OakChair,i*.54f,-.91f,2);
+            put(OakChair,i*1.48f,0,i<0?3:1);
+        }
+        put(Sideboard,-.21f,2.18f);art(North,-.21f,1.34f);
+        put(Olive,-2.35f,2.08f);put(Brass,2.31f,-2.03f);break;
+    case Study:
+        put(Library,-1.51f,1.22f,3);put(Work,.28f,1.65f);
+        put(OakChair,.29f,.71f,2);put(Wool,.28f,.61f,0,83);
+        put(Reading,.91f,-1.56f,1);put(Brass,.06f,-1.99f);
+        put(Olive,1.29f,-.34f,0,82);art(West,-.81f,1.22f);
         break;
     }
     fitPreset(d,id);
@@ -119,7 +163,10 @@ RoomDesign furnished(int theme,int id) {
 namespace ice {
 namespace {
 float ratio(float value, float low, float high) {
-    return high > low ? std::max(0.f,std::min(1.f,(value-low)/(high-low))) : .5f;
+    if (high<=low) return .5f;
+    if (value<=low) return 0.f;
+    if (value>=high) return 1.f;
+    return (value-low)/(high-low);
 }
 struct Range {
     int xmin, xmax, ymin, ymax;
@@ -288,13 +335,13 @@ bool canPlace(const RoomDesign &room,int index,int id) {
         for(int i=0;i<spec.windowCount;++i) {
             const auto &window=spec.windows[i];
             if(side==window.wall && high>window.at-1.21f && low<window.at+1.21f &&
-               a.z<2.49f && a.z+f.height>.92f) return false;
+               a.z<2.59f && a.z+f.height>.39f) return false;
         }
         const auto span=wallSpan(spec,side);
         if(low<span.low || high>span.high) return false;
         for(int i=0;i<spec.doorCount;++i) {
             const auto &door=spec.doors[i];
-            if(side==door.wall && high>door.at-.56f && low<door.at+.56f && a.z<2.13f) return false;
+            if(side==door.wall && high>door.at-.56f && low<door.at+.56f && a.z<2.22f) return false;
         }
         for (int i=0;i<int(room.pieces.size());++i) {
             const auto &other=room.pieces[i];

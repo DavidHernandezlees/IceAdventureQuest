@@ -5,12 +5,21 @@
       "id": 0,
       "name": "roomLounge",
       "width": 6.5,
-      "depth": 6.0,
+      "depth": 6,
       "theme": 0,
       "shape": "Rectangle",
       "attach": -1,
       "edge": "north",
       "offset": 0,
+      "doorShift": 0,
+      "clearLevel": 0,
+      "openings": [
+        {
+          "kind": "Window",
+          "wall": "west",
+          "at": -0.52
+        }
+      ],
       "layout": {
         "center": [
           0.0,
@@ -29,7 +38,11 @@
         "doors": [
           [
             0,
-            1.525
+            1.35
+          ],
+          [
+            2,
+            1.65
           ],
           [
             1,
@@ -37,10 +50,6 @@
           ]
         ],
         "windows": [
-          [
-            2,
-            -0.52
-          ],
           [
             3,
             -0.52
@@ -52,38 +61,51 @@
     {
       "id": 1,
       "name": "roomBedroom",
-      "width": 5.8,
-      "depth": 6.75,
+      "width": 5.3,
+      "depth": 5,
       "theme": 1,
       "shape": "Rectangle",
       "attach": 0,
       "edge": "north",
-      "offset": 2.7,
+      "offset": -0.6,
+      "doorShift": 1.95,
+      "clearLevel": 10,
+      "openings": [
+        {
+          "kind": "Window",
+          "wall": "west",
+          "at": 0.28
+        }
+      ],
       "layout": {
         "center": [
-          2.7,
-          6.375
+          -0.6,
+          5.5
         ],
         "bands": [
           [
-            -3.375,
-            3.375,
-            -2.9,
-            2.9,
-            -2.9,
-            2.9
+            -2.5,
+            2.5,
+            -2.65,
+            2.65,
+            -2.65,
+            2.65
           ]
         ],
         "doors": [
           [
             2,
-            -1.175
+            1.95
+          ],
+          [
+            1,
+            -1.17
           ]
         ],
         "windows": [
           [
             3,
-            -0.52
+            0.28
           ]
         ],
         "entrances": []
@@ -91,43 +113,61 @@
     },
     {
       "id": 2,
-      "name": "roomDining",
-      "width": 7.1,
-      "depth": 5.92,
-      "theme": 3,
+      "name": "roomKitchen",
+      "width": 6.5,
+      "depth": 5.2,
+      "theme": 4,
       "shape": "Rectangle",
       "attach": 0,
-      "edge": "east",
-      "offset": -1.35,
+      "edge": "south",
+      "offset": 0,
+      "doorShift": 1.65,
+      "clearLevel": 30,
+      "openings": [
+        {
+          "kind": "Window",
+          "wall": "west",
+          "at": -0.49
+        },
+        {
+          "kind": "Window",
+          "wall": "south",
+          "at": -0.67
+        }
+      ],
       "layout": {
         "center": [
-          6.8,
-          -1.35
+          0.0,
+          -5.6
         ],
         "bands": [
           [
-            -2.96,
-            2.96,
-            -3.55,
-            3.55,
-            -3.55,
-            3.55
+            -2.6,
+            2.6,
+            -3.25,
+            3.25,
+            -3.25,
+            3.25
           ]
         ],
         "doors": [
           [
-            3,
-            0.655
+            0,
+            1.65
           ],
           [
-            0,
-            1.25
+            1,
+            -0.4
           ]
         ],
         "windows": [
           [
+            3,
+            -0.49
+          ],
+          [
             2,
-            -0.52
+            -0.67
           ]
         ],
         "entrances": []
@@ -136,71 +176,230 @@
     {
       "id": 3,
       "name": "roomStudy",
-      "width": 5.68,
-      "depth": 6.18,
+      "width": 3.5,
+      "depth": 5,
       "theme": 2,
       "shape": "Rectangle",
-      "attach": 2,
+      "attach": 4,
       "edge": "north",
-      "offset": 2.0,
+      "offset": 1.15,
+      "doorShift": -0.8,
+      "clearLevel": 60,
+      "openings": [
+        {
+          "kind": "Window",
+          "wall": "north",
+          "at": 0.02
+        },
+        {
+          "kind": "Window",
+          "wall": "east",
+          "at": 0.71
+        }
+      ],
       "layout": {
         "center": [
-          12.9,
-          4.6
+          7.3,
+          5.5
         ],
         "bands": [
           [
-            -3.09,
-            3.09,
-            -2.84,
-            2.84,
-            -2.84,
-            2.84
+            -2.5,
+            2.5,
+            -1.75,
+            1.75,
+            -1.75,
+            1.75
           ]
         ],
         "doors": [
           [
-            3,
-            1.7613
+            2,
+            -0.8
           ]
         ],
         "windows": [
           [
-            2,
-            -0.52
+            0,
+            0.02
           ],
           [
+            1,
+            0.71
+          ]
+        ],
+        "entrances": []
+      }
+    },
+    {
+      "id": 4,
+      "name": "roomRightLounge",
+      "width": 5.8,
+      "depth": 6,
+      "theme": 2,
+      "shape": "Rectangle",
+      "attach": 0,
+      "edge": "east",
+      "offset": 0,
+      "doorShift": -0.695,
+      "clearLevel": 20,
+      "openings": [
+        {
+          "kind": "Window",
+          "wall": "east",
+          "at": 1.34
+        },
+        {
+          "kind": "Exterior door",
+          "wall": "east",
+          "at": -1.65
+        }
+      ],
+      "layout": {
+        "center": [
+          6.15,
+          0.0
+        ],
+        "bands": [
+          [
+            -3.0,
+            3.0,
+            -2.9,
+            2.9,
+            -2.9,
+            2.9
+          ]
+        ],
+        "doors": [
+          [
             0,
-            0.25
+            0.35
+          ],
+          [
+            3,
+            -0.695
+          ]
+        ],
+        "windows": [
+          [
+            1,
+            1.34
           ]
         ],
         "entrances": [
           [
             1,
-            -0.85
+            -1.65
           ]
         ]
-      },
-      "mode": "free",
-      "x": 12.9,
-      "y": 4.6,
+      }
+    },
+    {
+      "id": 5,
+      "name": "roomBathroom",
+      "width": 3.5,
+      "depth": 5,
+      "theme": 3,
+      "shape": "Rectangle",
+      "attach": 1,
+      "edge": "east",
+      "offset": 0,
+      "doorShift": -1.17,
+      "clearLevel": 40,
       "openings": [
         {
           "kind": "Window",
-          "wall": "south",
-          "at": -0.52
-        },
+          "wall": "north",
+          "at": 0
+        }
+      ],
+      "layout": {
+        "center": [
+          3.8,
+          5.5
+        ],
+        "bands": [
+          [
+            -2.5,
+            2.5,
+            -1.75,
+            1.75,
+            -1.75,
+            1.75
+          ]
+        ],
+        "doors": [
+          [
+            3,
+            -1.17
+          ]
+        ],
+        "windows": [
+          [
+            0,
+            0
+          ]
+        ],
+        "entrances": []
+      }
+    },
+    {
+      "id": 6,
+      "name": "roomDining",
+      "width": 5.8,
+      "depth": 5.2,
+      "theme": 0,
+      "shape": "Rectangle",
+      "attach": 2,
+      "edge": "east",
+      "offset": 0,
+      "doorShift": -0.4,
+      "clearLevel": 50,
+      "openings": [
         {
           "kind": "Window",
-          "wall": "north",
+          "wall": "east",
           "at": 0.25
         },
         {
-          "kind": "Exterior door",
-          "wall": "east",
-          "at": -0.85
+          "kind": "Window",
+          "wall": "south",
+          "at": 0.61
         }
-      ]
+      ],
+      "layout": {
+        "center": [
+          6.15,
+          -5.6
+        ],
+        "bands": [
+          [
+            -2.6,
+            2.6,
+            -2.9,
+            2.9,
+            -2.9,
+            2.9
+          ]
+        ],
+        "doors": [
+          [
+            3,
+            -0.4
+          ]
+        ],
+        "windows": [
+          [
+            1,
+            0.25
+          ],
+          [
+            2,
+            0.61
+          ]
+        ],
+        "entrances": []
+      }
     }
   ],
   "furniture": [
@@ -208,7 +407,7 @@
       "id": 0,
       "name": "roomChair",
       "art": 0,
-      "shelf": 0,
+      "shelf": 24,
       "placement": "floor",
       "size": [
         1.1,
@@ -228,7 +427,7 @@
       "id": 1,
       "name": "roomRug",
       "art": 1,
-      "shelf": 14,
+      "shelf": 38,
       "placement": "rug",
       "size": [
         2.7,
@@ -248,7 +447,7 @@
       "id": 2,
       "name": "roomLamp",
       "art": 2,
-      "shelf": 20,
+      "shelf": 44,
       "placement": "floor",
       "size": [
         0.66,
@@ -268,7 +467,7 @@
       "id": 3,
       "name": "roomArt",
       "art": 3,
-      "shelf": 21,
+      "shelf": 45,
       "placement": "wall",
       "size": [
         0.98,
@@ -288,7 +487,7 @@
       "id": 4,
       "name": "roomSofa",
       "art": 4,
-      "shelf": 6,
+      "shelf": 30,
       "placement": "floor",
       "size": [
         2.08,
@@ -308,7 +507,7 @@
       "id": 5,
       "name": "roomBed",
       "art": 5,
-      "shelf": 4,
+      "shelf": 28,
       "placement": "floor",
       "size": [
         1.7,
@@ -328,7 +527,7 @@
       "id": 6,
       "name": "roomFire",
       "art": 6,
-      "shelf": 11,
+      "shelf": 35,
       "placement": "floor",
       "size": [
         1.57,
@@ -348,7 +547,7 @@
       "id": 7,
       "name": "roomBooks",
       "art": 7,
-      "shelf": 15,
+      "shelf": 39,
       "placement": "floor",
       "size": [
         1.27,
@@ -368,7 +567,7 @@
       "id": 8,
       "name": "roomWardrobe",
       "art": 8,
-      "shelf": 16,
+      "shelf": 40,
       "placement": "floor",
       "size": [
         1.41,
@@ -388,7 +587,7 @@
       "id": 9,
       "name": "roomDresser",
       "art": 9,
-      "shelf": 17,
+      "shelf": 41,
       "placement": "floor",
       "size": [
         1.32,
@@ -408,7 +607,7 @@
       "id": 10,
       "name": "roomTable",
       "art": 10,
-      "shelf": 9,
+      "shelf": 33,
       "placement": "floor",
       "size": [
         1.35,
@@ -428,7 +627,7 @@
       "id": 11,
       "name": "roomDesk",
       "art": 11,
-      "shelf": 18,
+      "shelf": 42,
       "placement": "floor",
       "size": [
         1.49,
@@ -448,7 +647,7 @@
       "id": 12,
       "name": "roomStool",
       "art": 12,
-      "shelf": 10,
+      "shelf": 34,
       "placement": "floor",
       "size": [
         0.48,
@@ -468,7 +667,7 @@
       "id": 13,
       "name": "roomPlant",
       "art": 13,
-      "shelf": 19,
+      "shelf": 43,
       "placement": "floor",
       "size": [
         0.72,
@@ -488,7 +687,7 @@
       "id": 14,
       "name": "roomClock",
       "art": 14,
-      "shelf": 22,
+      "shelf": 46,
       "placement": "wall",
       "size": [
         0.58,
@@ -508,7 +707,7 @@
       "id": 15,
       "name": "roomMirror",
       "art": 15,
-      "shelf": 23,
+      "shelf": 47,
       "placement": "wall",
       "size": [
         0.64,
@@ -528,7 +727,7 @@
       "id": 16,
       "name": "roomSled",
       "art": 16,
-      "shelf": 1,
+      "shelf": 25,
       "placement": "floor",
       "size": [
         2.05,
@@ -548,7 +747,7 @@
       "id": 17,
       "name": "roomCrystal",
       "art": 17,
-      "shelf": 5,
+      "shelf": 29,
       "placement": "floor",
       "size": [
         0.64,
@@ -568,7 +767,7 @@
       "id": 18,
       "name": "roomPlush",
       "art": 18,
-      "shelf": 2,
+      "shelf": 26,
       "placement": "floor",
       "size": [
         0.77,
@@ -588,7 +787,7 @@
       "id": 19,
       "name": "roomGift",
       "art": 19,
-      "shelf": 7,
+      "shelf": 31,
       "placement": "floor",
       "size": [
         1.18,
@@ -608,7 +807,7 @@
       "id": 20,
       "name": "roomSkis",
       "art": 20,
-      "shelf": 13,
+      "shelf": 37,
       "placement": "floor",
       "size": [
         1.04,
@@ -628,7 +827,7 @@
       "id": 21,
       "name": "roomCocoa",
       "art": 21,
-      "shelf": 8,
+      "shelf": 32,
       "placement": "floor",
       "size": [
         1.16,
@@ -648,7 +847,7 @@
       "id": 22,
       "name": "roomFir",
       "art": 22,
-      "shelf": 12,
+      "shelf": 36,
       "placement": "floor",
       "size": [
         0.94,
@@ -668,7 +867,7 @@
       "id": 23,
       "name": "roomTent",
       "art": 23,
-      "shelf": 3,
+      "shelf": 27,
       "placement": "floor",
       "size": [
         1.78,
@@ -683,34 +882,1279 @@
         135,
         230
       ]
-    }
-  ],
-  "hallways": [
+    },
     {
-      "id": 0,
-      "name": "Study passage",
-      "start": 2,
-      "end": 3,
-      "startWall": "north",
-      "endWall": "west",
-      "startShift": 1.25,
-      "endShift": 1.7613,
-      "width": 1.25,
-      "route": "Automatic",
-      "path": [
+      "id": 24,
+      "name": "roomCloud",
+      "shelf": 0,
+      "placement": "floor",
+      "size": [
+        2.55,
+        1.04,
+        0.99
+      ],
+      "legacy": [
+        300,
+        163
+      ],
+      "prices": [
+        90,
+        160
+      ],
+      "art": -1,
+      "image": "3d47f2e0626b2cad269737ebc4762211",
+      "crop": [
         [
-          8.05,
-          1.61
+          44,
+          83,
+          232,
+          191
         ],
         [
-          8.05,
-          6.3613
+          38,
+          109,
+          244,
+          101
         ],
         [
-          10.06,
-          6.3613
+          44,
+          100,
+          232,
+          174
+        ],
+        [
+          44,
+          100,
+          232,
+          174
+        ],
+        [
+          44,
+          83,
+          232,
+          191
+        ]
+      ]
+    },
+    {
+      "id": 25,
+      "name": "roomReading",
+      "shelf": 1,
+      "placement": "floor",
+      "size": [
+        1.09,
+        1.04,
+        0.99
+      ],
+      "legacy": [
+        128,
+        163
+      ],
+      "prices": [
+        90,
+        160
+      ],
+      "art": -1,
+      "image": "f03cb4fd64bee2752e0237cc85065ae1",
+      "crop": [
+        [
+          93,
+          112,
+          133,
+          134
+        ],
+        [
+          108,
+          109,
+          104,
+          101
+        ],
+        [
+          94,
+          128,
+          133,
+          118
+        ],
+        [
+          93,
+          128,
+          133,
+          118
+        ],
+        [
+          94,
+          112,
+          133,
+          134
+        ]
+      ]
+    },
+    {
+      "id": 26,
+      "name": "roomWool",
+      "shelf": 2,
+      "placement": "rug",
+      "size": [
+        2.77,
+        1.85,
+        0.04
+      ],
+      "legacy": [
+        326,
+        45
+      ],
+      "prices": [
+        90,
+        160
+      ],
+      "art": -1,
+      "image": "bd050a82516b5f019dc2be2b194dac41",
+      "crop": [
+        [
+          6,
+          127,
+          308,
+          179
+        ],
+        [
+          27,
+          72,
+          266,
+          176
+        ],
+        [
+          6,
+          127,
+          308,
+          179
+        ],
+        [
+          6,
+          127,
+          308,
+          179
+        ],
+        [
+          6,
+          127,
+          308,
+          179
+        ]
+      ]
+    },
+    {
+      "id": 27,
+      "name": "roomTravertine",
+      "shelf": 3,
+      "placement": "floor",
+      "size": [
+        1.43,
+        0.86,
+        0.73
+      ],
+      "legacy": [
+        168,
+        131
+      ],
+      "prices": [
+        90,
+        160
+      ],
+      "art": -1,
+      "image": "b386cb01cba64799819c8d61d64a3378",
+      "crop": [
+        [
+          104,
+          150,
+          112,
+          85
+        ],
+        [
+          92,
+          119,
+          136,
+          82
+        ],
+        [
+          104,
+          147,
+          112,
+          88
+        ],
+        [
+          104,
+          150,
+          112,
+          85
+        ],
+        [
+          104,
+          146,
+          112,
+          89
+        ]
+      ]
+    },
+    {
+      "id": 28,
+      "name": "roomBrass",
+      "shelf": 4,
+      "placement": "floor",
+      "size": [
+        0.56,
+        0.56,
+        1.77
+      ],
+      "legacy": [
+        66,
+        231
+      ],
+      "prices": [
+        90,
+        160
+      ],
+      "art": -1,
+      "image": "c59baa0a961c16b88735e97b78f4bd0d",
+      "crop": [
+        [
+          133,
+          66,
+          54,
+          164
+        ],
+        [
+          133,
+          133,
+          54,
+          54
+        ],
+        [
+          133,
+          66,
+          54,
+          164
+        ],
+        [
+          133,
+          66,
+          54,
+          164
+        ],
+        [
+          133,
+          66,
+          54,
+          164
+        ]
+      ]
+    },
+    {
+      "id": 29,
+      "name": "roomOlive",
+      "shelf": 5,
+      "placement": "floor",
+      "size": [
+        0.86,
+        0.86,
+        2
+      ],
+      "legacy": [
+        101,
+        231
+      ],
+      "prices": [
+        90,
+        160
+      ],
+      "art": -1,
+      "image": "3fb86bbd65500e6dd318a30713f143f7",
+      "crop": [
+        [
+          124,
+          57,
+          71,
+          173
+        ],
+        [
+          125,
+          126,
+          71,
+          66
+        ],
+        [
+          125,
+          55,
+          71,
+          175
+        ],
+        [
+          121,
+          53,
+          76,
+          177
+        ],
+        [
+          123,
+          55,
+          76,
+          175
+        ]
+      ]
+    },
+    {
+      "id": 30,
+      "name": "roomLinen",
+      "shelf": 6,
+      "placement": "floor",
+      "size": [
+        2.06,
+        2.18,
+        1.24
+      ],
+      "legacy": [
+        243,
+        195
+      ],
+      "prices": [
+        90,
+        160
+      ],
+      "art": -1,
+      "image": "3e01226889b0a7f6f0d34d48519926b5",
+      "crop": [
+        [
+          25,
+          45,
+          272,
+          243
+        ],
+        [
+          62,
+          55,
+          196,
+          209
+        ],
+        [
+          23,
+          82,
+          272,
+          211
+        ],
+        [
+          25,
+          82,
+          272,
+          211
+        ],
+        [
+          23,
+          45,
+          272,
+          243
+        ]
+      ]
+    },
+    {
+      "id": 31,
+      "name": "roomNightstand",
+      "shelf": 7,
+      "placement": "floor",
+      "size": [
+        0.62,
+        0.48,
+        1.09
+      ],
+      "legacy": [
+        73,
+        176
+      ],
+      "prices": [
+        90,
+        160
+      ],
+      "art": -1,
+      "image": "90abba828002ccbd6dc49a5b98099667",
+      "crop": [
+        [
+          123,
+          129,
+          72,
+          105
+        ],
+        [
+          130,
+          139,
+          60,
+          46
+        ],
+        [
+          125,
+          129,
+          72,
+          105
+        ],
+        [
+          123,
+          129,
+          72,
+          105
+        ],
+        [
+          125,
+          129,
+          72,
+          105
+        ]
+      ]
+    },
+    {
+      "id": 32,
+      "name": "roomCloset",
+      "shelf": 8,
+      "placement": "floor",
+      "size": [
+        1.72,
+        0.65,
+        2.1
+      ],
+      "legacy": [
+        202,
+        231
+      ],
+      "prices": [
+        90,
+        160
+      ],
+      "art": -1,
+      "image": "692aee65ebcc22964c5a6b9b6d0c0237",
+      "crop": [
+        [
+          82,
+          10,
+          155,
+          248
+        ],
+        [
+          78,
+          133,
+          164,
+          60
+        ],
+        [
+          83,
+          10,
+          155,
+          248
+        ],
+        [
+          82,
+          10,
+          155,
+          248
+        ],
+        [
+          83,
+          10,
+          155,
+          248
+        ]
+      ]
+    },
+    {
+      "id": 33,
+      "name": "roomSideboard",
+      "shelf": 9,
+      "placement": "floor",
+      "size": [
+        1.84,
+        0.49,
+        1.27
+      ],
+      "legacy": [
+        217,
+        198
+      ],
+      "prices": [
+        90,
+        160
+      ],
+      "art": -1,
+      "image": "de6788800db7180f70a261391457c057",
+      "crop": [
+        [
+          82,
+          92,
+          155,
+          166
+        ],
+        [
+          72,
+          139,
+          176,
+          47
+        ],
+        [
+          83,
+          112,
+          155,
+          146
+        ],
+        [
+          82,
+          92,
+          155,
+          166
+        ],
+        [
+          83,
+          112,
+          155,
+          146
+        ]
+      ]
+    },
+    {
+      "id": 34,
+      "name": "roomMedia",
+      "shelf": 10,
+      "placement": "floor",
+      "size": [
+        2.32,
+        0.53,
+        1.7
+      ],
+      "legacy": [
+        273,
+        231
+      ],
+      "prices": [
+        90,
+        160
+      ],
+      "art": -1,
+      "image": "fd92839ec72bba70c667fb89e0ad203e",
+      "crop": [
+        [
+          64,
+          46,
+          190,
+          222
+        ],
+        [
+          49,
+          137,
+          222,
+          51
+        ],
+        [
+          66,
+          46,
+          190,
+          222
+        ],
+        [
+          64,
+          46,
+          190,
+          222
+        ],
+        [
+          66,
+          46,
+          190,
+          222
+        ]
+      ]
+    },
+    {
+      "id": 35,
+      "name": "roomIsland",
+      "shelf": 11,
+      "placement": "floor",
+      "size": [
+        2.38,
+        1.03,
+        1.34
+      ],
+      "legacy": [
+        280,
+        207
+      ],
+      "prices": [
+        90,
+        160
+      ],
+      "art": -1,
+      "image": "c8973427b61fb5acab494903765e2808",
+      "crop": [
+        [
+          46,
+          75,
+          228,
+          198
+        ],
+        [
+          46,
+          111,
+          228,
+          98
+        ],
+        [
+          46,
+          75,
+          228,
+          198
+        ],
+        [
+          46,
+          75,
+          228,
+          198
+        ],
+        [
+          46,
+          75,
+          228,
+          198
+        ]
+      ]
+    },
+    {
+      "id": 36,
+      "name": "roomRange",
+      "shelf": 12,
+      "placement": "floor",
+      "size": [
+        2.29,
+        0.8,
+        2.18
+      ],
+      "legacy": [
+        270,
+        231
+      ],
+      "prices": [
+        90,
+        160
+      ],
+      "art": -1,
+      "image": "a3133ff78dafaccaa7fcb4ffb79282e7",
+      "crop": [
+        [
+          57,
+          25,
+          206,
+          246
+        ],
+        [
+          51,
+          123,
+          218,
+          80
+        ],
+        [
+          57,
+          47,
+          206,
+          224
+        ],
+        [
+          57,
+          47,
+          206,
+          224
+        ],
+        [
+          57,
+          25,
+          206,
+          246
+        ]
+      ]
+    },
+    {
+      "id": 37,
+      "name": "roomSink",
+      "shelf": 13,
+      "placement": "floor",
+      "size": [
+        1.95,
+        0.76,
+        1.33
+      ],
+      "legacy": [
+        230,
+        206
+      ],
+      "prices": [
+        90,
+        160
+      ],
+      "art": -1,
+      "image": "6c2769cc918e34bfe24a26491de897b6",
+      "crop": [
+        [
+          69,
+          88,
+          182,
+          176
+        ],
+        [
+          67,
+          124,
+          186,
+          72
+        ],
+        [
+          69,
+          88,
+          182,
+          176
+        ],
+        [
+          69,
+          88,
+          182,
+          176
+        ],
+        [
+          69,
+          88,
+          182,
+          176
+        ]
+      ]
+    },
+    {
+      "id": 38,
+      "name": "roomFridge",
+      "shelf": 14,
+      "placement": "floor",
+      "size": [
+        0.97,
+        0.84,
+        2
+      ],
+      "legacy": [
+        114,
+        231
+      ],
+      "prices": [
+        90,
+        160
+      ],
+      "art": -1,
+      "image": "8b07ec93caa6c9ec91b0ba983e27804f",
+      "crop": [
+        [
+          101,
+          31,
+          115,
+          218
+        ],
+        [
+          114,
+          124,
+          92,
+          80
+        ],
+        [
+          104,
+          30,
+          115,
+          218
+        ],
+        [
+          101,
+          30,
+          115,
+          218
+        ],
+        [
+          104,
+          31,
+          115,
+          218
+        ]
+      ]
+    },
+    {
+      "id": 39,
+      "name": "roomBath",
+      "shelf": 15,
+      "placement": "floor",
+      "size": [
+        1.91,
+        0.96,
+        1
+      ],
+      "legacy": [
+        225,
+        165
+      ],
+      "prices": [
+        90,
+        160
+      ],
+      "art": -1,
+      "image": "9be1f5748730a508f8c893ff9f8e9b8d",
+      "crop": [
+        [
+          88,
+          125,
+          144,
+          125
+        ],
+        [
+          69,
+          114,
+          182,
+          92
+        ],
+        [
+          88,
+          125,
+          144,
+          125
+        ],
+        [
+          88,
+          125,
+          144,
+          125
+        ],
+        [
+          88,
+          106,
+          144,
+          144
+        ]
+      ]
+    },
+    {
+      "id": 40,
+      "name": "roomVanity",
+      "shelf": 16,
+      "placement": "floor",
+      "size": [
+        1.62,
+        0.65,
+        2.1
+      ],
+      "legacy": [
+        191,
+        231
+      ],
+      "prices": [
+        90,
+        160
+      ],
+      "art": -1,
+      "image": "dbb0f1cdd3915eb7017b221811641f5a",
+      "crop": [
+        [
+          84,
+          27,
+          152,
+          229
+        ],
+        [
+          83,
+          129,
+          154,
+          62
+        ],
+        [
+          84,
+          47,
+          152,
+          209
+        ],
+        [
+          84,
+          47,
+          152,
+          209
+        ],
+        [
+          84,
+          27,
+          152,
+          229
+        ]
+      ]
+    },
+    {
+      "id": 41,
+      "name": "roomToilet",
+      "shelf": 17,
+      "placement": "floor",
+      "size": [
+        0.47,
+        0.81,
+        0.94
+      ],
+      "legacy": [
+        64,
+        157
+      ],
+      "prices": [
+        90,
+        160
+      ],
+      "art": -1,
+      "image": "34f0a6003fcdd393dc03efba4034119f",
+      "crop": [
+        [
+          128,
+          127,
+          70,
+          104
+        ],
+        [
+          137,
+          124,
+          46,
+          74
+        ],
+        [
+          122,
+          148,
+          70,
+          80
+        ],
+        [
+          128,
+          148,
+          70,
+          80
+        ],
+        [
+          122,
+          127,
+          70,
+          104
+        ]
+      ]
+    },
+    {
+      "id": 42,
+      "name": "roomOakTable",
+      "shelf": 18,
+      "placement": "floor",
+      "size": [
+        2.17,
+        1.07,
+        1.17
+      ],
+      "legacy": [
+        256,
+        186
+      ],
+      "prices": [
+        90,
+        160
+      ],
+      "art": -1,
+      "image": "43c751b2fc54e0e018f9720f91ba7f68",
+      "crop": [
+        [
+          78,
+          110,
+          164,
+          141
+        ],
+        [
+          56,
+          109,
+          208,
+          102
+        ],
+        [
+          78,
+          110,
+          164,
+          141
+        ],
+        [
+          78,
+          110,
+          164,
+          141
+        ],
+        [
+          78,
+          110,
+          164,
+          141
+        ]
+      ]
+    },
+    {
+      "id": 43,
+      "name": "roomOakChair",
+      "shelf": 19,
+      "placement": "floor",
+      "size": [
+        0.57,
+        0.57,
+        0.94
+      ],
+      "legacy": [
+        67,
+        157
+      ],
+      "prices": [
+        90,
+        160
+      ],
+      "art": -1,
+      "image": "a1eb873c6eece7e770680e26a600a67f",
+      "crop": [
+        [
+          130,
+          127,
+          64,
+          107
+        ],
+        [
+          133,
+          133,
+          54,
+          54
+        ],
+        [
+          126,
+          143,
+          64,
+          91
+        ],
+        [
+          130,
+          143,
+          64,
+          91
+        ],
+        [
+          126,
+          127,
+          64,
+          107
+        ]
+      ]
+    },
+    {
+      "id": 44,
+      "name": "roomLibrary",
+      "shelf": 20,
+      "placement": "floor",
+      "size": [
+        1.6,
+        0.43,
+        2.07
+      ],
+      "legacy": [
+        188,
+        231
+      ],
+      "prices": [
+        90,
+        160
+      ],
+      "art": -1,
+      "image": "cb1c3e51f19f4e10ee08ce8bb3173a0c",
+      "crop": [
+        [
+          92,
+          17,
+          136,
+          239
+        ],
+        [
+          83,
+          140,
+          154,
+          40
+        ],
+        [
+          92,
+          17,
+          136,
+          239
+        ],
+        [
+          92,
+          17,
+          136,
+          239
+        ],
+        [
+          92,
+          17,
+          136,
+          239
+        ]
+      ]
+    },
+    {
+      "id": 45,
+      "name": "roomWork",
+      "shelf": 21,
+      "placement": "floor",
+      "size": [
+        1.82,
+        0.8,
+        1.39
+      ],
+      "legacy": [
+        214,
+        213
+      ],
+      "prices": [
+        90,
+        160
+      ],
+      "art": -1,
+      "image": "0a8e01351c4645ae5027a1dcdf8d86e2",
+      "crop": [
+        [
+          72,
+          87,
+          176,
+          176
+        ],
+        [
+          73,
+          122,
+          174,
+          76
+        ],
+        [
+          72,
+          97,
+          176,
+          166
+        ],
+        [
+          72,
+          97,
+          176,
+          166
+        ],
+        [
+          72,
+          87,
+          176,
+          176
+        ]
+      ]
+    },
+    {
+      "id": 46,
+      "name": "roomPrint",
+      "shelf": 22,
+      "placement": "wall",
+      "size": [
+        1.63,
+        0.11,
+        1.06
+      ],
+      "legacy": [
+        192,
+        172
+      ],
+      "prices": [
+        90,
+        160
+      ],
+      "art": -1,
+      "image": "9b865aaba610acbea7c64b69825df1ce",
+      "crop": [
+        [
+          103,
+          102,
+          114,
+          148
+        ],
+        [
+          82,
+          156,
+          156,
+          12
+        ],
+        [
+          103,
+          102,
+          114,
+          148
+        ],
+        [
+          103,
+          102,
+          114,
+          148
+        ],
+        [
+          103,
+          102,
+          114,
+          148
+        ]
+      ]
+    },
+    {
+      "id": 47,
+      "name": "roomHearth",
+      "shelf": 23,
+      "placement": "floor",
+      "size": [
+        2.19,
+        0.61,
+        1.68
+      ],
+      "legacy": [
+        258,
+        231
+      ],
+      "prices": [
+        90,
+        160
+      ],
+      "art": -1,
+      "image": "b9f7a9ebd82206031c29756020188868",
+      "crop": [
+        [
+          66,
+          64,
+          188,
+          203
+        ],
+        [
+          56,
+          131,
+          208,
+          61
+        ],
+        [
+          66,
+          55,
+          188,
+          212
+        ],
+        [
+          66,
+          64,
+          188,
+          203
+        ],
+        [
+          66,
+          55,
+          188,
+          212
         ]
       ]
     }
-  ]
+  ],
+  "hallways": []
 }

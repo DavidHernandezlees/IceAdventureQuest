@@ -12,11 +12,17 @@ To use the source launcher with your own interpreter instead, follow these steps
 2. Install Python 3 with its Tcl/Tk component if it is missing.
 3. Double-click `edit-house.cmd` in the project root. On macOS or Linux, run `python3 tools/house/editor.py` with Tk installed.
 
+## Campaign unlocks
+
+The lounge is always open. For every other room, **Level to clear** sets the campaign level the player must win. Use 0 for immediate access. The editor supports the contiguous campaign levels 1 through 82. The shipped rooms open at 10, 20, 30, 40, 50 and 60. Change the values in the editor and rebuild the game to apply them. Keep the published IDs in place to protect saved furniture.
+
+The new 24 models use the custom PNG format. Their five views are already included. To rebake the artwork on a development machine, compile `tools/house/modern.cpp` with C++17 and optimization enabled, install Pillow for Python and run `python tools/house/bake_modern.py PATH_TO_RENDERER`. Review the generated catalog and images together before committing them.
+
 ## Add a room
 
-Select **Rooms → Add new…**, then choose a winter wallpaper and set the width and depth of the rectangular room. The five finishes use the harbor, aurora, sunset, river and pine-forest paintings from the puzzle stages. Width and depth are independent, from 0.25 to 100 metres. You can also drag the small square at the lower-right corner of the selected room's bounding box to resize it.
+Select **Rooms** and **Add new**, then choose a finish and set the dimensions. The five finishes are Natural oak, Linen, Walnut, Travertine and Soft sage. Width and depth are independent, from 0.25 to 100 metres. You can also drag the small square at the lower-right corner of the selected room's bounding box to resize it.
 
-**Free position** uses the exact center X and Y in metres. X increases toward the right, Y toward the top. Negative coordinates, detached rooms, deliberate overlaps and multiple independent buildings are supported. Drag the selected room anywhere on the plan or type its coordinates. Select a covered room from the list. In the game's **House plan**, **Next room** brings each room to the front, including rooms hidden behind another.
+**Free position** uses the exact center X and Y in metres. X increases toward the right, Y toward the top. Negative coordinates, detached rooms, deliberate overlaps and multiple independent buildings are supported. Drag the selected room anywhere on the plan or type its coordinates. Select a covered room from the list. In the game's **House plan**, **Next room** brings each unlocked room to the front, including rooms hidden behind another.
 
 **Attach to wall** connects to a chosen neighbor. Select the neighbor, its wall and the slide distance. Alternatively drag until the green outline previews a valid doorway. Moving a parent carries its attached rooms along. Switching to **Free position** keeps the current center. **Save to project** commits each change to the game catalog.
 

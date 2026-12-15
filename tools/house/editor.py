@@ -12,8 +12,8 @@ from openings import edit_openings
 from layout import place_openings, SIDES, geometry, outline, snap_room, is_free, MIN_SIZE, MAX_SIZE, ROUTES, passages
 
 VIEWS = ("iso", "top", "reverse", "ne", "sw")
-FINISHES = ("Snow Harbor", "Aurora Watch", "Sunset Trail", "Frozen River", "Snowy Pines")
-COLORS = ("#91c8d2", "#979dce", "#e9aa8e", "#7bbcd2", "#a5bcb5")
+FINISHES = ("Natural oak", "Linen", "Walnut", "Travertine", "Soft sage")
+COLORS = ("#e5c5a1", "#ebd8c7", "#bb9579", "#dcd6ca", "#b7c3ab")
 
 
 def read_picture(root, path):
@@ -163,6 +163,8 @@ class Studio:
             row("Slide along wall (m)", "offset", e["offset"])
             row("Shared door shift (m)", "doorShift", e.get("doorShift",0))
             self.update_fields()
+            if e["id"]!=0:
+                row("Level to clear", "clearLevel", e.get("clearLevel", 0))
             row("Default finish", "theme", FINISHES[e["theme"]], FINISHES)
             ttk.Button(self.form,text="Windows and doors…",command=self.openings).grid(row=self.line,columnspan=2,sticky="w",pady=5)
         elif self.section=="hallways":
@@ -250,7 +252,7 @@ class Studio:
         e["name"] = v["name"]
         if self.section == "rooms":
             e.update(width=float(v["width"]), depth=float(v["depth"]),
-                     theme=FINISHES.index(v["theme"]))
+                     theme=FINISHES.index(v["theme"]), clearLevel=int(v.get("clearLevel",0)))
             free = v["mode"]=="Free position"
             e.update(mode="free" if free else "attached",
                      attach=self.neighbors[v["neighbor"]],edge=v["edge"])

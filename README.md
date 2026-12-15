@@ -43,15 +43,33 @@ Open the map from the pause menu or from the title after clearing level 1. The m
 
 | Button | What you can do |
 | --- | --- |
-| Design | Drag furniture from the catalog or tap it to preview a style. Room styles offers five backdrops and optional furnished layouts. Apply a backdrop alone to keep your arrangement. |
+| Pet home | Start in the lounge. Tap House plan to see all seven rooms and the level required for each lock. |
 | Daily bonus | Starting at level 5, claim once per local calendar day. The seven days give 100 coins, a hammer, a stripe, 300 coins, a bomb, a rainbow and 500 coins. Missing a day restarts the sequence. |
 | Watch Video | On Android, finish a rewarded ad to receive 100 coins. The next reward becomes available one hour later. |
 | Shop | Buy food, soap and board boosters with earned coins under **Supplies**. The two one-time Play bundles include gold plus hammers, stripes and bombs. The coin counter’s **+** opens the six coin packs. |
 | Pets | Open the pet room at level 6. The other four penguins open at map levels 31, 61, 91 and 121. Feed and wash them to earn smiles. Leveling up unlocks additional headwear. Tap the dress button to cycle accessories. |
 
-The **Pet home** button above Pets opens the penguin’s timber shelter. Your selected pet idles on the floor wearing its equipped hat. **Other corner** moves the camera to the diagonally opposite corner. **First corner** returns to the entrance view. The two views share the same layout and keep their own zoom and pan during the visit. **House plan** shows four rectangular rooms from above: the den, sleeping nook, fish kitchen and lookout. The fish kitchen and lookout share a short L-shaped passage. Maintainers can make detached or overlapping rooms, resize them, or author additional hallways in Playhouse Studio. Tap a room to enter it, or drag a toy from the shelf into it. Pinch, scroll the mouse wheel or use + and − to zoom from 75% to 250%. Drag empty space while zoomed in to pan. Tap the zoom percentage to fit the view.
+### Pet Home 1.10.0
 
-**All furniture** includes 24 toys and furnishings, including a canvas tent, bear chair, rainbow bed, daisy rug, puppet theatre and penguin plush. Each room holds up to 24 pieces. Peach is free. Buying a Mint or Berry finish unlocks it across the house, and Berry opens at map level 5. The placement outline turns red when a piece overlaps furniture or blocks a door. Rugs go under furniture. Select a piece and tap **Rotate** to turn it clockwise in 90° steps. **Flip** mirrors it independently. A rug or freestanding piece turns about its floor anchor. A wall-mounted piece moves to the next wall and faces inward. If a turn would block a door or another piece, drag it into an open spot to finish. Both corners and the house plan share the saved orientation. **Room styles** previews five wallpapers using the winter paintings from the puzzle stages. Choose Snow Harbor, Aurora Watch, Sunset Trail, Frozen River or Snowy Pines. Each also has an optional furnished layout. The room saves offline. The 1.9.4 penguin home preview updates the earlier playhouse previews in place. Room IDs and saved purchases carry over. Furniture positions follow the new floor outlines.
+Select **Pet home** above Pets on the campaign map. The selected penguin wears its equipped hat. The home uses natural oak, plaster, travertine, soft textiles and sage cabinetry. Both cutaway views and the plan use the same furniture and door positions.
+
+| Room | Opens after | Starter furniture |
+| --- | --- | --- |
+| Lounge | Available immediately | Cloud sofa, stone coffee table, fireplace |
+| My Bedroom | Level 10 | Linen bed, nightstands, oak wardrobe |
+| Right Lounge | Level 20 | TV console, sofa and reading chair |
+| Kitchen | Level 30 | Island, oven, sink and refrigerator |
+| Bathroom | Level 40 | Soaking tub, vanity and toilet |
+| Dining Room | Level 50 | Six chairs and an oak table |
+| Study Room | Level 60 | Bookshelf, workstation and reading chair |
+
+Complete the listed level to open its room. Existing campaign wins count. No purchase is required. The house uses the next playable campaign level already stored by the game. Replays and losses cannot advance it. The separate Pets button still has its own level requirement.
+
+In **House plan**, tap an open room to enter, or drag furniture onto its floor. **Next room** skips locked rooms. **Other corner** changes the camera. Pinch, scroll or use the zoom buttons to adjust from 75% to 250%. Tap the percentage to reset.
+
+**All furniture** contains 24 modern pieces and 24 original items. Each room holds up to 24 pieces. Tap a piece to rotate, flip, resize or put it away. A red outline indicates an obstruction. Rugs can go under furniture. Peach is free. Buying a Mint or Berry finish unlocks it across the house. Berry becomes available at map level 5.
+
+In **Room styles**, choose **Keep my layout** to change only the finish. **Furnished layout** stages the selected room again. Review the preview before replacing your layout. The first four save IDs still represent the lounge, bedroom, kitchen and study. Stock 1.9.9 layouts receive the new furniture. Customized layouts retain their pieces, finishes and saved coordinates, although changing the dimensions can move their physical positions.
 
 Maintainers can add rooms, import furniture and set finish prices in the offline desktop editor. Open `edit-house.cmd` in the project folder. [Playhouse Studio guide](tools/house/README.md).
 

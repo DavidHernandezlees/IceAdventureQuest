@@ -9,19 +9,15 @@ USING_NS_CC;
 namespace interior {
 namespace {
 Color4F paint(int rgb) {return Color4F((rgb>>16)/255.f,((rgb>>8)&255)/255.f,(rgb&255)/255.f,1);}
-struct Palette {
-    int paper, panel, accent, contrast, floor;
-    const char *scenery;
-    float horizon; // Pixel Y from the top of the original 720 × 1285 stage painting.
-};
+struct Palette {int plaster, panel, bronze, oak, floor;};
 const Palette finishes[]={
-    {0xcce8e6,0x396e7c,0xe69a4f,0xe7cf8b,0xdcb48c,"images/background/bg_01.jpg",955},
-    {0xd0ddec,0x404e78,0x72cebc,0xacc2eb,0xcaa884,"images/background/bg_2.jpg",865},
-    {0xffe0bc,0x915d65,0xf5b658,0xafd6d4,0xd7a980,"images/background/bg_5.jpg",820},
-    {0xcbe7e9,0x38677e,0xe9a365,0xc5ece6,0xd0af89,"images/background/bg_3.jpg",775},
-    {0xdce8db,0x526f72,0xc98265,0xf1c97c,0xd6b996,"images/background/bg_4.jpg",695}
+    {0xf6eee1,0xab7952,0xb28c56,0xc79970,0xe1c39d},
+    {0xf4ebe2,0xb99f89,0x9b7950,0xcda584,0xdec5ab},
+    {0xeadecb,0x71503c,0xc19763,0x987154,0xc49a77},
+    {0xe8e2d6,0xb1a598,0xa38355,0xb9a38c,0xd9d0c1},
+    {0xe8e8db,0x788471,0xb09364,0xa99474,0xdcc3a6}
 };
-const auto cream=paint(0xfaf1d9), timber=paint(0x906948), edge=paint(0x584b42);
+const auto cream=paint(0xfff8ed), timber=paint(0x926f52), edge=paint(0x453b32);
 Color4F shade(Color4F c,float factor) {
     return {std::min(1.f,c.r*factor),std::min(1.f,c.g*factor),std::min(1.f,c.b*factor),c.a};
 }
@@ -80,8 +76,9 @@ void strokeRing(DrawNode *d,const std::vector<Vec2> &ring,float radius,Color4F c
         poly(d,{ring[j]+offsets[j],ring[k]+offsets[k],ring[k]-offsets[k],ring[j]-offsets[j]},color);
     }
 }
-template<class P> void boards(DrawNode *d,const ice::RoomSpec &r,P point,Color4F color) {
-    int rows=int(std::ceil(r.depth/.39f));
+template<class P> void boards(DrawNode *d,const ice::RoomSpec &r,P point,Color4F color,bool tiled) {
+    int rows=int(std::ceil(r.depth/(tiled?.69f:.265f)));
+    if(tiled) color=shade(paint(0xe6e0d7),.95f+.05f*color.r);
     for(int j=0;j<rows;++j) {
         float start=r.depth*(float(j)/rows-.5f),end=r.depth*(float(j+1)/rows-.5f);
         for(int i=0;i<r.bandCount;++i) {
@@ -96,10 +93,10 @@ template<class P> void boards(DrawNode *d,const ice::RoomSpec &r,P point,Color4F
             poly(d,{point(a.low,y),point(a.high,y),point(z.high,yy),point(z.low,yy)},
                  shade(color,.945f+.012f*((j*5)%8)));
             if(std::abs(y-start)<.0001f)
-                d->drawSegment(point(a.low,y),point(a.high,y),.62f,shade(color,.84f));
-            for(float x=-r.width/2+.42f+(j%3)*.63f;x<r.width/2;x+=2.13f)
+                d->drawSegment(point(a.low,y),point(a.high,y),.42f,shade(color,.88f));
+            for(float x=-r.width/2+(tiled?.69f:.42f+(j%3)*.63f);x<r.width/2;x+=tiled?.69f:2.13f)
                 if(x>std::max(a.low,z.low)+.03f && x<std::min(a.high,z.high)-.03f)
-                    d->drawSegment(point(x,y),point(x,yy),.6f,shade(color,.83f));
+                    d->drawSegment(point(x,y),point(x,yy),.39f,shade(color,.87f));
         }
     }
 }
@@ -113,102 +110,92 @@ int outerWall(Vec2 a,Vec2 b,const ice::RoomSpec &r) {
 }
 enum Fixture { Window, Pegs, Opening };
 struct WallDetail { Fixture fixture; float center; };
-// Map a section of a stage painting onto the two projected axes of a wall.
-void wallPicture(Node *layer,const Palette &style,Vec2 lowerLeft,Vec2 lowerRight,Vec2 upperLeft,
-                 float metresWide,float metresHigh,float sourceHeight,GLubyte opacity) {
-    float h=std::min(sourceHeight,720.f*metresHigh/metresWide);
-    float w=h*metresWide/metresHigh;
-    auto art=Sprite::create(style.scenery,Rect((720-w)/2,style.horizon-h/2,w,h));
-    if(!art) return;
-    Vec2 across=(lowerRight-lowerLeft)/w,up=(upperLeft-lowerLeft)/h;
-    art->setAnchorPoint(Vec2::ZERO);
-    // Read the painting left-to-right from either camera.
-    if(across.x<0) {lowerLeft=lowerRight;across=-across;}
-    art->setAdditionalTransform(AffineTransformMake(across.x,across.y,up.x,up.y,lowerLeft.x,lowerLeft.y));
-    art->setOpacity(opacity);
-    layer->addChild(art);
-}
-
+// Coordinates on a cutaway wall are in metres along the wall and above the floor.
 template<class P> void wallPanel(Node *layer,P p,float begin,float end,const Palette &style,
-                                const std::vector<WallDetail> &details,bool scenic) {
-    const float top=2.82f;
-    auto under=DrawNode::create();layer->addChild(under);
-    const auto paper=paint(style.paper),panel=paint(style.panel),accent=paint(style.accent);
-    poly(under,{p(begin,0),p(end,0),p(end,top),p(begin,top)},paper);
-    if(scenic && end-begin>.18f)
-        wallPicture(layer,style,p(begin,.74f),p(end,.74f),p(begin,top),end-begin,top-.74f,420,205);
-
+                                const std::vector<WallDetail> &details,bool accentWall,bool wet) {
     auto d=DrawNode::create();layer->addChild(d);
     auto rect=[&](float a,float b,float z,float height,Color4F c){
         poly(d,{p(a,z),p(b,z),p(b,height),p(a,height)},c);
     };
-    auto line=[&](float a,float z,float b,float t,float radius,Color4F c){
-        d->drawSegment(p(a,z),p(b,t),radius,c);
-    };
-    auto fish=[&](float x,float z,float size,bool reverse,Color4F color) {
-        float t=reverse?-size:size;
-        poly(d,{p(x-.54f*t,z),p(x-.11f*t,z+size*.27f),p(x+.53f*t,z),p(x-.11f*t,z-size*.27f)},color);
-        poly(d,{p(x+.42f*t,z),p(x+.82f*t,z+size*.29f),p(x+.82f*t,z-size*.29f)},color);
-        d->drawDot(p(x-.31f*t,z+.035f*size),.9f,edge);
-    };
-    if(!scenic) {
-        // A two-color fish print stays legible behind player-placed wall art.
-        for(int row=0;row<3;++row)
-            for(float u=begin+.34f+(row%2)*.45f;u<end-.29f;u+=.95f)
-                fish(u,1.05f+row*.62f,.32f,row%2,shade(paper,.82f));
+    const float top=2.82f;
+    const auto paper=shade(paint(style.plaster),accentWall?1.f:.912f);
+    const auto panel=paint(style.panel),oak=paint(style.oak),bronze=paint(style.bronze);
+    rect(begin,end,0,top,paper);
+    if(wet) {
+        for(float u=begin+.61f;u<end;u+=.61f)rect(u-.008f,u,0,top,shade(paper,.82f));
+        for(float z=.47f;z<top;z+=.47f)rect(begin,end,z-.009f,z,shade(paper,.84f));
+    } else if(accentWall) {
+        // Quarter-sawn slats on a single feature wall with a recessed shadow gap.
+        float stop=std::min(end,begin+(end-begin)*.28f);
+        rect(begin,stop,0,top,shade(panel,.63f));
+        for(float u=begin;u+.075f<stop;u+=.102f) {
+            rect(u,u+.077f,.05f,top-.08f,panel);
+            rect(u,u+.014f,.05f,top-.08f,shade(oak,1.14f));
+        }
     }
-    rect(begin,end,0,.74f,panel);
-    for(float u=begin+.30f;u<end-.03f;u+=.30f)
-        line(u,.08f,u,.69f,.65f,shade(panel,.78f));
-    rect(begin,end,.035f,.115f,timber);
-    rect(begin,end,.67f,.76f,timber);
-    rect(begin,end,.74f,.78f,cream);
-    // Flat timber beams outline the shelter, including the stepped returns.
-    rect(begin,end,top-.13f,top+.025f,timber);
-    rect(begin,end,top-.055f,top+.025f,cream);
-    if(end-begin>.25f) {
-        rect(begin,begin+.075f,.10f,top-.08f,timber);
-        rect(end-.075f,end,.10f,top-.08f,timber);
+    for(int j=0;j<12;++j) {
+        float f=j*.025f;
+        auto shadow=Color4F(.2f,.13f,.08f,.09f*(1-j/12.f));
+        rect(begin+f,begin+f+.025f,0,top,shadow);
+        rect(end-f-.025f,end-f,0,top,shadow);
+        rect(begin,end,f,f+.025f,shadow);
     }
-
+    rect(begin,end,0,.097f,shade(oak,.88f));
+    rect(begin,end,.096f,.12f,cream);
+    rect(begin,end,top-.087f,top,shade(oak,.75f));
+    rect(begin,end,top-.047f,top+.026f,cream);
     for(const auto &detail:details) {
-        const auto fixture=detail.fixture;
-        const auto center=detail.center;
-        if(fixture==Window) {
-            const float l=center-1.05f,r=center+1.05f;
-            rect(l-.12f,r+.12f,.95f,2.43f,timber);
-            rect(l-.045f,r+.045f,1.01f,2.37f,cream);
-            wallPicture(layer,style,p(l,1.08f),p(r,1.08f),p(l,2.30f),2.1f,1.22f,550,255);
-            d=DrawNode::create();layer->addChild(d);
-            rect(center-.035f,center+.035f,1.08f,2.30f,cream);
-            rect(l,r,1.83f,1.89f,cream);
-            rect(l-.16f,r+.16f,.92f,1.04f,timber);
-            continue;
-        }
-        if(fixture==Opening) {
-            rect(center-.57f,center+.57f,0,2.18f,edge);
-            rect(center-.52f,center+.52f,0,2.12f,cream);
-            rect(center-.46f,center+.46f,0,2.05f,panel);
-            for(float u=center-.32f;u<center+.45f;u+=.20f)
-                line(u,.06f,u,2.f,.65f,shade(panel,.77f));
-            rect(center-.30f,center+.30f,1.24f,1.75f,timber);
-            rect(center-.25f,center+.25f,1.29f,1.70f,accent);
-            fish(center,1.50f,.32f,false,cream);
-            d->drawDot(p(center+.34f,.94f),2.6f,paint(0xffca70));
-            continue;
-        }
-        if(fixture==Pegs) {
-            // Drying rail for the resident's scarf, fish satchel and trail map.
-            rect(center-1.08f,center+1.08f,1.66f,1.83f,timber);
-            for(int j=-1;j<=1;++j) {
-                const float u=center+j*.68f;
-                line(u-.13f,1.51f,u,1.77f,1.1f,edge);
-                line(u,1.77f,u+.13f,1.51f,1.1f,edge);
-                rect(u-.16f,u+.16f,j<0?.83f:1.04f,1.52f,j==0?panel:j<0?accent:cream);
-                if(j<0) for(float z=.9f;z<1.47f;z+=.19f) rect(u-.16f,u+.16f,z,z+.065f,cream);
-                if(j==0) fish(u,1.28f,.17f,false,cream);
-                if(j>0) line(u-.12f,1.12f,u+.10f,1.42f,1.f,panel);
+        const float c=detail.center;
+        if(detail.fixture==Window) {
+            const float l=c-1.05f,r=c+1.05f;
+            rect(l-.104f,r+.104f,.397f,2.53f,shade(panel,.68f));
+            rect(l-.05f,r+.05f,.426f,2.48f,edge);
+            rect(l,r,.48f,2.42f,paint(0xb7d4db));
+            // A snowy ridge seen through bronze-framed glazing.
+            for(int n=0;n<20;++n){
+                const float a=l+2.10f*n/20,b=l+2.10f*(n+1)/20;
+                float z=1.63f+.29f*std::cos(n*.34f);
+                rect(a,b,.48f,z,paint(0xe1eeeb));
+                rect(a,b,.48f,1.09f+.12f*std::sin(n*.33f),paint(0x91afa4));
             }
+            for(int n=0;n<11;++n) {
+                float u=l+.10f+n*.19f;
+                float h=.79f+.66f*std::abs(std::cos(n*.84f));
+                poly(d,{p(u-.095f,.48f),p(u,h),p(u+.095f,.48f)},paint(n%2?0x526f63:0x638675));
+            }
+            for(float u:{c-.40f,c+.40f})rect(u-.016f,u+.016f,.48f,2.42f,edge);
+            rect(l-.126f,r+.126f,.385f,.455f,oak);
+            // Relaxed linen shades, stitched hems and narrow curtain folds.
+            rect(l-.105f,r+.105f,2.32f,2.57f,cream);
+            for(int i=0;i<3;++i)rect(l-.105f,r+.105f,2.32f+.069f*i,2.34f+.069f*i,shade(cream,.87f));
+            for(int i=0;i<6;++i) {
+                float u=.047f*i;
+                for(float a:{l-.134f+u,r+.087f-u})
+                    rect(a,a+.048f,.095f,2.59f,shade(cream,i%2?.93f:.84f));
+            }
+        } else if(detail.fixture==Opening) {
+            rect(c-.57f,c+.57f,0,2.22f,edge);
+            rect(c-.53f,c+.53f,0,2.19f,shade(oak,1.09f));
+            rect(c-.485f,c+.485f,0,2.135f,shade(oak,.66f));
+            rect(c-.461f,c+.461f,.021f,2.12f,oak);
+            for(int i=0;i<7;++i) {
+                float u=c-.409f+i*.131f;
+                rect(u,u+.012f,.022f,2.119f,shade(oak,.912f));
+            }
+            rect(c+.321f,c+.375f,.858f,1.045f,edge);
+            rect(c+.168f,c+.375f,.961f,1.002f,bronze);
+        } else {
+            // The original rail's reserved wall space now holds a recessed display shelf.
+            rect(c-1.07f,c+1.07f,1.04f,1.83f,shade(panel,.76f));
+            rect(c-.99f,c+1.f,1.11f,1.74f,panel);
+            rect(c-1.09f,c+1.09f,1.02f,1.13f,oak);
+            rect(c-.99f,c+1.f,1.70f,1.74f,paint(0xffdfa5));
+            for(int j=0;j<6;++j) {
+                float u=c-.77f+.105f*j;
+                rect(u,u+.095f,1.13f,1.44f+.05f*(j%3),j%2?cream:shade(oak,.77f));
+            }
+            rect(c+.46f,c+.72f,1.13f,1.39f,cream);
+            rect(c+.54f,c+.64f,1.39f,1.49f,cream);
         }
     }
 }
@@ -232,17 +219,12 @@ Vec2 planPoint(float x,float y,int id) {
     auto b=planRoom(id);float k=planScale();
     return {b.getMidX()+k*x,b.getMidY()+k*y};
 }
-void winterScenery(Node *viewport,bool overhead) {
-    // These are the same painted coastline and frozen river used on the campaign map.
-    const char *path=overhead?"images/background/map_background_3.jpg":"images/background/bg_01.jpg";
-    auto scenery=Sprite::create(path);
-    if(!scenery) return;
-    Size size=scenery->getContentSize();
-    scenery->setScale(std::max(720.f/size.width,720.f/size.height));
-    scenery->setAnchorPoint({.5f,0});
-    scenery->setPosition(360,0);viewport->addChild(scenery,-2);
-    auto frost=LayerColor::create(overhead?Color4B(227,242,247,215):Color4B(224,241,247,137),720,720);
-    viewport->addChild(frost,-1);
+void backdrop(Node *viewport,bool overhead) {
+    auto gradient=LayerGradient::create(
+        overhead?Color4B(232,227,213,255):Color4B(245,240,230,255),
+        overhead?Color4B(204,202,185,255):Color4B(212,205,188,255));
+    gradient->setContentSize({720,720});
+    viewport->addChild(gradient,-2);
 }
 void garden(Node *parent,bool overhead) {
     auto d=DrawNode::create();parent->addChild(d,-1);
@@ -284,9 +266,18 @@ void shell(Node *parent,int theme,Rect frame,int id,View view) {
         d->drawSegment(p(a.x,a.y,-.18f),p(v.x,v.y,-.18f),1.2f,shade(timber,.79f));
     }
     auto floor=[&](float x,float y){return p(x,y,0);};
-    boards(d,r,floor,paint(pal.floor));
+    boards(d,r,floor,paint(pal.floor),id==ice::Bathroom || id==ice::Kitchen);
     std::vector<Vec2> projected;
     for(auto point:ring) projected.push_back(floor(point.x,point.y));
+    // A soft contact shadow at the two rear edges grounds the walls.
+    for(int n=0;n<12;++n) {
+        float inset=(n+.5f)*.033f;
+        float sign=view==View::Opposite?-1.f:1.f;
+        float x=(r.width/2-inset)*sign,y=(r.depth/2-inset)*sign;
+        Color4F shadow(.13f,.07f,.03f,.14f*(1-n/12.f));
+        d->drawSegment(floor(-x,-y),floor(-x,y),1.25f,shadow);
+        d->drawSegment(floor(-x,y),floor(x,y),1.25f,shadow);
+    }
     strokeRing(d,projected,1.8f,cream);
     // Paint only the rear-facing cutaway walls, including returns at inside corners.
     std::vector<size_t> visible;
@@ -318,14 +309,14 @@ void shell(Node *parent,int theme,Rect frame,int id,View view) {
             if(r.windows[n].wall==side) details.push_back({Window,r.windows[n].at-start});
         float center=0;
         if(side>=0 && ice::pegRail(r,ice::Wall(side),center)) details.push_back({Pegs,center-start});
-        wallPanel(layer,wall,0,length,pal,details,scenic);
+        wallPanel(layer,wall,0,length,pal,details,scenic,id==ice::Bathroom);
     }
 }
 void floorPlan(Node *parent,int id,int theme) {
     const auto &r=ice::roomSpecs[id];const auto &pal=finishes[theme];
     auto p=[&](float x,float y){return planPoint(x,y,id);};
     auto d=DrawNode::create();parent->addChild(d);
-    boards(d,r,p,paint(pal.floor));
+    boards(d,r,p,paint(pal.floor),id==ice::Bathroom || id==ice::Kitchen);
     const auto ring=perimeter(r);
     std::vector<Vec2> projected;
     for(auto point:ring) projected.push_back(p(point.x,point.y));
