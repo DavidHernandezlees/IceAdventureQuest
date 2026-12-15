@@ -304,6 +304,30 @@ int main() {
             }
         }
     }
+    // The front camera looks straight down the centreline. Perspective
+    // changes apparent size and screen height, with no diagonal shear.
+    for(int id=0;id<ice::houseRoomCount;++id) {
+        const float d=ice::roomSpecs[id].depth;
+        auto near=interior::frontProject({0,0,0},id);
+        auto far=interior::frontProject({0,d/2,0},id);
+        auto top=interior::frontProject({0,d/2,2},id);
+        assert(near.visible && far.visible && near.unit>far.unit);
+        assert(near.x==far.x && far.x==top.x && near.y<far.y && far.y<top.y);
+        assert(std::abs(far.unit-.143f*interior::frontHeight)<.001f);
+        assert(!interior::frontProject({0,-d/2,0},id).visible);
+    }
+    for(float h:{1088.f,1248.f,1408.f}) {
+        auto view=interior::frontFrame(720,h);
+        float w=view.scale*interior::frontWidth;
+        assert(w>=720 && view.scale*interior::frontHeight>=h-.001f);
+        interior::Camera front;
+        front.frontFocus(0,0,90,400,1,720,h,w,h);
+        assert(front.x==90 && front.y==0);
+        front.frontFocus(400,220,400,220,2,720,h,w,h);
+        assert(front.x==140 && front.y==h/2-220);
+        front.frontFocus(0,0,-9999,9999,.5f,720,h,w,h);
+        assert(front.zoom==1 && front.x==-(w-720)/2 && front.y==0);
+    }
     // The 1.10.0 starter is refreshed independently in each room.
     std::ifstream previous("tests/fixtures/stock-1.10.0.json");
     std::string oldHome;

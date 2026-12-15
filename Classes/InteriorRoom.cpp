@@ -111,6 +111,7 @@ InteriorRoom *InteriorRoom::create(int level,const std::function<void()> &back) 
     return room;
 }
 void InteriorRoom::onExit() {
+    releaseFrontRoom();
     ui::Layout::onExit();
     auto view=Director::getInstance()->getOpenGLView();
     view->setDesignResolutionSize(previousSize.width,previousSize.height,previousPolicy);
@@ -249,30 +250,48 @@ void InteriorRoom::showResident() {
     int index=int(occupied.pieces.size());
     occupied.pieces.emplace_back(ice::PenguinPlush,360,112);
     auto &probe=occupied.pieces.back();
-    const float unit=interior::metre;
+    const bool facing=frontView();
     float best=1e20f;
     ice::RoomPoint at{0,-room.depth/2-.70f,0}; // Wait outside if the room is packed.
-    for(int row=0;row<7;++row) for(int col=0;col<7;++col) {
-        ice::setRoomPosition(probe,{(col-3)*room.width/8,(row-3)*room.depth/8,0},false,roomId);
+    const int steps=facing?10:4;
+    for(int row=1-steps;row<steps;++row) for(int col=1-steps;col<steps;++col) {
+        ice::setRoomPosition(probe,{col*room.width/(2*steps),row*room.depth/(2*steps),0},false,roomId);
         if(!ice::canPlace(occupied,index,roomId)) continue;
         auto q=ice::roomPosition(probe,roomId);
-        float dx=q.x-room.width*.08f,dy=q.y+room.depth*.23f;
+        auto projection=interior::frontProject(q,roomId);
+        const float unit=facing?projection.unit*.72f:interior::metre;
+        const auto foot=facing?Vec2(projection.x,projection.y):interior::planPoint(q.x,q.y,roomId);
+        float dx=q.x-room.width*.08f,dy=q.y+room.depth*.22f;
+        if (facing) {
+            if (!projection.visible || foot.y<18) continue;
+            // Prefer a clear foreground spot inside the initial portrait crop.
+            dx=(foot.x-interior::frontWidth/2+camera().x/framing.scale)/82.f;
+            dy=(foot.y-92)/52.f;
+        }
         float distance=dx*dx+dy*dy;
-        // Keep the upright pet clear of the furniture under its silhouette.
-        const auto foot=interior::planPoint(q.x,q.y,roomId);
-        const Rect body(foot.x-.33f*unit,foot.y+.23f*unit,.66f*unit,1.14f*unit);
-        const int depth=10; // Rugs may sit under the penguin.
+        const Rect body(foot.x-.33f*unit,foot.y+(facing?.15f:.23f)*unit,
+                        .66f*unit,(facing?.84f:1.14f)*unit);
+        const int depth=facing?1:10; // Rugs may sit under the penguin.
         for(auto item:pieces) {
             if(item->getLocalZOrder()<=depth) continue;
             auto model=item->getChildByName("model");
             if(!model) continue;
             auto bounds=model->getBoundingBox();
             bounds.origin+=item->getPosition();
-            if(bounds.intersectsRect(body)) distance+=100.f;
+            if(bounds.intersectsRect(body))
+                distance+=facing?(item->getLocalZOrder()>1000-int(q.y*100)?40.f:.55f):100.f;
         }
         if(distance<best) {best=distance;at=q;}
     }
-    resident->setScale(unit);
+    if (facing) {
+        if (best==1e20f) return;
+        auto q=interior::frontProject(at,roomId);
+        resident->setScale(q.unit*.72f);
+        resident->setPosition(q.x,q.y);
+        scene->addChild(resident.get(),1001-int(std::round(at.y*100)));
+        return;
+    }
+    resident->setScale(interior::metre);
     resident->setPosition(interior::planPoint(at.x,at.y,roomId));
     planLayers[roomId]->addChild(resident.get(),40);
 }
@@ -281,12 +300,23 @@ Vec2 InteriorRoom::scenePoint(Vec2 p) const {
 }
 void InteriorRoom::cameraMove(Vec2 from,Vec2 to,float zoom) {
     from-=viewportRect.origin;to-=viewportRect.origin;
-    camera().focus(from.x,from.y,to.x,to.y,zoom,viewportRect.size.width,viewportRect.size.height);
+    const auto size=viewportRect.size;
+    if(frontView())
+        camera().frontFocus(from.x,from.y,to.x,to.y,zoom,size.width,size.height,
+                            framing.scale*interior::frontWidth,framing.scale*interior::frontHeight);
+    else camera().focus(from.x,from.y,to.x,to.y,zoom,size.width,size.height);
     updateCamera();
 }
 void InteriorRoom::updateCamera() {
     auto &c=camera();
     const auto size=viewportRect.size;
+    if (zoomLabel) zoomLabel->setString(std::to_string(int(std::lround(c.zoom*100)))+"%");
+    if(frontView()) {
+        const float k=framing.scale*c.zoom;
+        scene->setScale(k);
+        scene->setPosition(c.x+size.width/2-framing.cx*k,c.y+size.height/2-framing.cy*k);
+        return;
+    }
     c.x=interior::Camera::offset(c.x,c.zoom,size.width);
     c.y=interior::Camera::offset(c.y,c.zoom,size.height);
     const float k=framing.scale*c.zoom;
@@ -308,23 +338,33 @@ void InteriorRoom::updateCamera() {
                  size.width/k+64,size.height/k+64);
     for (int id=0;id<ice::houseRoomCount;++id)
         if(planLayers[id]) planLayers[id]->setVisible(visible.intersectsRect(interior::planRoom(id)));
-    if (zoomLabel) zoomLabel->setString(std::to_string(int(std::lround(c.zoom*100)))+"%");
 }
-void InteriorRoom::render() {
-    if(resident) resident->removeFromParentAndCleanup(false);
-    for (auto &items:planPieces) items.clear();
-    planLayers.fill(nullptr);
-    pieces.clear();targets.clear();zoomLabel=nullptr;scene=nullptr;removeAllChildren();
-    const float left=display.getMinX(),width=display.size.width;
-    gameUI::panel(this,left,display.getMinY(),width,display.size.height,paper,0);
-    if (page==Inventory) {showInventory();return;}
-    floorY=expanded()?460:96;
-    viewportRect={left,floorY,width,top-floorY};
-    auto viewport=ui::Layout::create();
-    viewport->setContentSize(viewportRect.size);viewport->setPosition(viewportRect.origin);
-    viewport->setClippingType(ui::Layout::ClippingType::SCISSOR);viewport->setClippingEnabled(true);
-    addChild(viewport);
-    scene=Node::create();viewport->addChild(scene);
+void InteriorRoom::releaseFrontRoom() {
+    if (frontBackground<0) return;
+    Director::getInstance()->getTextureCache()->removeTextureForKey(
+        "interior/front/room"+std::to_string(frontBackground)+".webp");
+    frontBackground=-1;
+}
+void InteriorRoom::drawFront() {
+    framing=interior::frontFrame(viewportRect.size.width,viewportRect.size.height);
+    if(!seenFront[roomId]) {
+        seenFront[roomId]=true;
+        for (const auto &p:draft.pieces) {
+            if (p.kind!=ice::Cloud && p.kind!=ice::Linen) continue;
+            auto where=interior::frontProject(ice::roomPosition(p,roomId),roomId);
+            if (!where.visible) continue;
+            float delta=std::max(-142.f,std::min(142.f,framing.cx-where.x));
+            cameraMove(Vec2::ZERO,Vec2(delta*framing.scale,0),1);
+            break;
+        }
+    }
+    interior::frontRoom(scene,roomId,draft.theme);
+    frontBackground=roomId;
+    for(const auto &p:draft.pieces) pieces.push_back(interior::frontPiece(scene,p,roomId));
+    showResident();
+}
+void InteriorRoom::drawPlan() {
+    const float width=viewportRect.size.width;
     framing=interior::frame(overview?-1:roomId,width,viewportRect.size.height);
     if (!overview && !expanded() && !visited[roomId]) {
         visited[roomId]=true;
@@ -332,10 +372,8 @@ void InteriorRoom::render() {
         cameraMove(center,center,framing.fill);
     }
     interior::garden(scene);
-    int openRooms=0;
     for(int id=0;id<ice::houseRoomCount;++id) {
         bool open=ice::roomUnlocked(id,mapLevel);
-        if(open) ++openRooms;
         const auto &design=id==roomId?draft:market::wallet().room(id);
         auto layer=Node::create();
         planLayers[id]=layer;
@@ -368,6 +406,28 @@ void InteriorRoom::render() {
             caption(tag,tr(ice::roomSpecs[id].name),21,0,0,w-14);
         }
     }
+}
+void InteriorRoom::render() {
+    if(resident) resident->removeFromParentAndCleanup(false);
+    for (auto &items:planPieces) items.clear();
+    planLayers.fill(nullptr);
+    pieces.clear();targets.clear();zoomLabel=nullptr;scene=nullptr;removeAllChildren();
+    // Release the previous panorama when leaving its room (7.5 MiB decoded).
+    if(!frontView() || frontBackground!=roomId) releaseFrontRoom();
+    const float left=display.getMinX(),width=display.size.width;
+    gameUI::panel(this,left,display.getMinY(),width,display.size.height,paper,0);
+    if (page==Inventory) {showInventory();return;}
+    floorY=expanded()?460:96;
+    viewportRect={left,floorY,width,top-floorY};
+    auto viewport=ui::Layout::create();
+    viewport->setContentSize(viewportRect.size);viewport->setPosition(viewportRect.origin);
+    viewport->setClippingType(ui::Layout::ClippingType::SCISSOR);viewport->setClippingEnabled(true);
+    addChild(viewport);
+    scene=Node::create();viewport->addChild(scene);
+    if (frontView()) drawFront();
+    else drawPlan();
+    int openRooms=0;
+    for(int id=0;id<ice::houseRoomCount;++id) if(ice::roomUnlocked(id,mapLevel)) ++openRooms;
     gameUI::panel(this,left,top,width,display.getMaxY()-top,navy,0);
     button({14,top+13,70,70},"",true,back);
     auto arrow=DrawNode::create();
@@ -388,7 +448,7 @@ void InteriorRoom::render() {
         button({487,top+18,60,60},"−",true,[this,mid]{cameraMove(mid,mid,camera().zoom/1.25f);});
         zoomLabel=caption(this,"100%",23,597,top+48,87);
         targets.push_back({{549,top+15,95,66},[this,mid]{
-            bool fill=!overview && camera().zoom==1;
+            bool fill=!overview && !frontView() && camera().zoom==1;
             camera()={};cameraMove(mid,mid,fill?framing.fill:1.f);
         },-1});
         button({646,top+18,60,60},"+",true,[this,mid]{cameraMove(mid,mid,camera().zoom*1.25f);});
@@ -396,12 +456,18 @@ void InteriorRoom::render() {
     updateCamera();
     gameUI::panel(this,left,floorY-4,width,4,Color4F(.88f,.65f,.31f,1),0);
     if (!expanded()) {
-        button({14,14,211,65},tr(overview?"roomView":"roomPlan"),false,[this]{switchView();});
-        button({237,14,245,65},tr("roomCatalog"),true,[this]{drawer=true;render();});
+        const bool showToggle=!overview && roomId<=ice::Dining;
+        const float w=showToggle?163:211;
+        button({14,14,w,65},tr(overview?"roomView":"roomPlan"),false,[this]{switchView();});
+        button({showToggle?189.f:237.f,14,showToggle?165.f:245.f,65},tr("roomCatalog"),true,[this]{drawer=true;render();});
+        if (showToggle)
+            button({544,14,162,65},tr(frontView()?"roomOverhead":"roomFront"),false,[this]{
+                front[roomId]=!front[roomId];render();
+            });
         if (overview && openRooms>1)
             button({494,14,212,65},tr("roomNextRoom"),false,[this]{roomId=ice::nextRoom(roomId,mapLevel);home();});
         else
-            button({494,14,212,65},tr("roomSettings"),false,[this]{
+            button({showToggle?366.f:494.f,14,showToggle?166.f:212.f,65},tr("roomSettings"),false,[this]{
                 collection=0;overview=false;previewRoom(draft.theme,false);
             });
     } else if (page==Catalog) showCatalog();
@@ -629,7 +695,7 @@ void InteriorRoom::begin(Vec2 point) {
 }
 void InteriorRoom::move(Vec2 point) {
     if (page==Inventory) return;
-    if (panning || (camera().zoom>1.f && pressed<0 && (grabbed<0 || !expanded()) &&
+    if (panning || ((frontView() || camera().zoom>1.f) && pressed<0 && (grabbed<0 || !expanded()) &&
         viewportRect.containsPoint(start) && point.distance(start)>12)) {
         panning=true;
         cameraMove(panPoint,point,camera().zoom);panPoint=point;

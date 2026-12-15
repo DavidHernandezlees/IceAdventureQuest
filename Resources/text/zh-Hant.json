@@ -150,6 +150,8 @@
   "roomStudy": "書房",
   "roomPlan": "房屋平面圖",
   "roomNextRoom": "下一間",
+  "roomFront": "正面視角",
+  "roomOverhead": "俯視視角",
   "roomView": "房間視圖",
   "roomPlanHint": "點選房間進入，或將家具拖到平面圖上。",
   "roomBlocked": "這裡已有家具，請換個位置。",

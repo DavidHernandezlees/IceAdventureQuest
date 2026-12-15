@@ -2,6 +2,8 @@
 #include "RoomProjection.h"
 #include "cocos2d.h"
 namespace interior {
+void frontRoom(cocos2d::Node *parent,int room,int theme);
+cocos2d::Node *frontPiece(cocos2d::Node *parent,const ice::PlacedItem &p,int room);
 int roomAt(cocos2d::Vec2 point,int foreground);
 void positionAt(ice::PlacedItem &piece,cocos2d::Vec2 point,int room);
 bool onFloor(cocos2d::Vec2 point,int room);

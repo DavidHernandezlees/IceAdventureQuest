@@ -33,6 +33,20 @@ blender -b --factory-startup --python-exit-code 1 -P tools/house/bake_portrait.p
 
 The scene packs its floor textures and uses linked collections for repeated furniture. Changes made in Blender stay in that scene. Edit the generator or import custom pictures in the desktop editor to change the game art.
 
+## Front camera artwork
+
+The seven original rooms have separate empty backgrounds. The game projects the saved furniture and live penguin over each background, sorted by distance from the camera. Room finishes tint the background. The models have four front-camera renders per item, one per quarter turn. Custom artwork without these renders falls back to the imported top image. New rooms created in the desktop editor retain overhead mode.
+
+After exporting the editable scene above, run these commands from the project root with Blender 4.3 and Node.js with `@napi-rs/canvas` installed. The intermediate files stay outside the shipped resources.
+
+```sh
+blender -b build-house/PetHome.blend --python-exit-code 1 -P tools/house/bake_front.py -- build-house/front
+blender -b --factory-startup --python-exit-code 1 -P tools/house/bake_walls.py -- build-house/front
+node tools/house/pack_front.cjs build-house/front
+```
+
+Rebuild the empty backgrounds if any door, window or room dimension changes. Keep `Resources/interior/front` and `Classes/FrontSprites.inc` together when updating the artwork. The runtime reads only the packed textures and crop table.
+
 ## Add a room
 
 Select **Rooms** and **Add new**, then choose a finish and set the dimensions. The five finishes are Natural oak, Linen, Walnut, Travertine and Soft sage. Width and depth are independent, from 0.25 to 100 metres. You can also drag the small square at the lower-right corner of the selected room's bounding box to resize it.

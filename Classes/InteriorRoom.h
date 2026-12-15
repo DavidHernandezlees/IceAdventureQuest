@@ -29,7 +29,12 @@ private:
     void catalogTile(int index,cocos2d::Rect bounds,bool full);
     void showInventory();
     bool expanded() const {return drawer || page!=Catalog;}
+    bool frontView() const {return !overview && !expanded() && front[roomId];}
+    void drawPlan();
+    void drawFront();
+    void releaseFrontRoom();
     int cameraIndex() const {
+        if (frontView()) return 2*(ice::houseRoomCount+1)+roomId;
         int index=overview?ice::houseRoomCount:roomId;
         return expanded()?index+ice::houseRoomCount+1:index;
     }
@@ -80,7 +85,9 @@ private:
     std::array<cocos2d::Node *,ice::houseRoomCount> planLayers{};
     std::vector<Target> targets;
 
-    std::array<interior::Camera,2*(ice::houseRoomCount+1)> cameras;
+    std::array<interior::Camera,3*ice::houseRoomCount+2> cameras;
+    std::array<bool,ice::houseRoomCount> front{},seenFront{};
+    int frontBackground=-1;
     std::array<bool,ice::houseRoomCount> visited{};
     cocos2d::Label *zoomLabel=nullptr;
     int finger=-1, second=-1, pressed=-1, grabbed=-1;
