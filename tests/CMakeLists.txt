@@ -9,7 +9,9 @@ add_library(puzzle_rules STATIC
     "${source}/Puzzle.cpp" "${source}/LevelRules.cpp" "${source}/OriginalBoard.cpp"
     "${source}/RoomDesign.cpp" "${source}/Rewards.cpp" "${source}/OriginalLevel.cpp" "${source}/Campaign.cpp")
 target_include_directories(puzzle_rules PUBLIC "${source}" "${HOUSE_INCLUDE_DIR}" PRIVATE "${project_root}/engine/external")
-target_compile_features(puzzle_rules PUBLIC cxx_std_14)
+# Compile the shared game sources in Android's C++11 mode, even on newer hosts.
+set_target_properties(puzzle_rules PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+target_compile_features(puzzle_rules INTERFACE cxx_std_14)
 
 foreach(test_name IN ITEMS puzzle_test original_test rewards_test)
     add_executable(${test_name} "${test_name}.cpp")

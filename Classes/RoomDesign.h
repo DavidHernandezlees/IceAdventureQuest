@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <initializer_list>
 #include <vector>
 
 namespace ice {
@@ -65,6 +66,9 @@ struct PlacedItem {
 struct RoomDesign {
     int theme=0;
     std::vector<PlacedItem> pieces;
+    RoomDesign() = default;
+    RoomDesign(int theme, std::initializer_list<PlacedItem> items)
+        : theme(theme), pieces(items) {}
     bool operator==(const RoomDesign &other) const;
 };
 // World coordinates are in metres, relative to the room centre.
