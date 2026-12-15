@@ -16,7 +16,22 @@ To use the source launcher with your own interpreter instead, follow these steps
 
 The lounge is always open. For every other room, **Level to clear** sets the campaign level the player must win. Use 0 for immediate access. The editor supports the contiguous campaign levels 1 through 82. The shipped rooms open at 10, 20, 30, 40, 50 and 60. Change the values in the editor and rebuild the game to apply them. Keep the published IDs in place to protect saved furniture.
 
-The new 24 models use the custom PNG format. Their five views are already included. To rebake the artwork on a development machine, compile `tools/house/modern.cpp` with C++17 and optimization enabled, install Pillow for Python and run `python tools/house/bake_modern.py PATH_TO_RENDERER`. Review the generated catalog and images together before committing them.
+## Overhead artwork and editable scene
+
+The app uses the same overhead images for the house plan, each room and the furniture drawer. The 24 original models in `bake_portrait.py` occupy IDs 24–47. Blender renders them into two transparent 2048 × 1536 textures. The app positions each piece independently. The source IDs in `Classes/PortraitModels.inc` let a replacement imported through the editor use its own overhead art. The Android and Windows builds already include the baked textures in `Resources/interior/portrait`.
+
+To refresh furniture, run `blender -b --factory-startup --python-exit-code 1 -P tools/house/bake_portrait.py` with Blender 4.3 or later. To regenerate the floor, light and shadow textures, install `@napi-rs/canvas` for Node.js and run `node tools/house/bake_surfaces.cjs`. Run both commands from the repository root.
+
+To build an editable Blender scene of the seven shipped rectangular rooms, use the native placement rules to export the starter positions. These commands assume a single-configuration CMake generator.
+
+```sh
+cmake -S tests -B build-house -G Ninja
+cmake --build build-house --target export_house
+build-house/export_house build-house/layout.csv
+blender -b --factory-startup --python-exit-code 1 -P tools/house/bake_portrait.py -- --house build-house/layout.csv build-house/PetHome.blend
+```
+
+The scene packs its floor textures and uses linked collections for repeated furniture. Changes made in Blender stay in that scene. Edit the generator or import custom pictures in the desktop editor to change the game art.
 
 ## Add a room
 
@@ -54,7 +69,7 @@ For custom artwork, export the same model at the same scale to five transparent 
 | ne | Camera at (+1, +1, +1), looking at the origin | (160, 217) |
 | sw | Camera at (−1, −1, +1), looking at the origin | (160, 217) |
 
-Use orthographic projection for all pictures. Each diagonal uses a 35.264° elevation with camera up pointing toward world +Z. Keep the model fixed between renders. The game selects a picture based on the corner, rotation and mirror setting. Existing three-image custom entries use mirrored art for the two missing angles until you import all five pictures. Custom art gets palette tints for the two additional finishes. The built-in toy assets are rendered separately in all three finishes by `tools/render_interior.py`.
+The editor retains its five-image import format for compatibility. The mobile game displays only the **top** picture, rotated and mirrored to match the saved placement. Keep the furniture centered on the same anchor when exporting a replacement. The two additional finish colors use tints for custom artwork.
 
 ## Ship an update
 
@@ -62,4 +77,4 @@ Save the entry, review the changes to `content/house.json` and any new images in
 
 On Windows, build the playhouse preview with `gradlew.bat -PhousePreview :app:assembleDebug`. For an in-place update, Android requires the same signing key as the installed APK.
 
-To try a new entry on Android, open **Pet home → House plan** and tap the new room. Select **All furniture** to find a new piece, place it, turn it using **Rotate**, compare the two corner views, and reopen the room to verify its save.
+To try a new entry on Android, open **Pet home → House plan** and tap the new room. Select **Furniture → All furniture** to find a new piece, place it, turn it using **Rotate**, check its placement on the plan, and reopen the room to verify its save.

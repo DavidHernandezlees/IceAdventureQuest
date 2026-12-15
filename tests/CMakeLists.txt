@@ -34,3 +34,7 @@ find_package(Python3 QUIET COMPONENTS Interpreter)
 if(Python3_Interpreter_FOUND)
     add_test(NAME house_layout COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/house_layout_test.py")
 endif()
+
+# Optional authoring utility. The game itself consumes the baked textures.
+add_executable(export_house EXCLUDE_FROM_ALL "../tools/house/export_layout.cpp")
+target_link_libraries(export_house PRIVATE puzzle_rules)

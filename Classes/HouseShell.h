@@ -1,11 +1,12 @@
 #pragma once
 #include "RoomProjection.h"
 #include "cocos2d.h"
-
 namespace interior {
-float planScale();
-cocos2d::Vec2 project(float x,float y,float z,int room,View view);
+cocos2d::Rect planRoom(int room);
 cocos2d::Vec2 planPoint(float x,float y,int room);
-void backdrop(cocos2d::Node *viewport,bool overhead);
-void garden(cocos2d::Node *parent,bool plan);
+cocos2d::Sprite *surface(cocos2d::Node *parent,const char *name,cocos2d::Rect box,int z=0);
+void garden(cocos2d::Node *parent);
+void floorPlan(cocos2d::Node *parent,int room,int theme);
+void swatch(cocos2d::Node *parent,int theme,cocos2d::Rect box);
+void shadeRoom(cocos2d::Node *parent,int room,float opacity);
 }
