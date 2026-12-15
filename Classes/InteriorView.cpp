@@ -46,6 +46,83 @@ Vec2 position(const ice::PlacedItem &p,int id) {
     return planPoint(q.x,q.y,id);
 }
 }
+namespace {
+struct FrontTile {
+    int page,x,y,width,height,dx,dy,pixelsPerMetre;
+};
+#include "FrontSprites.inc"
+static_assert(sizeof(frontTiles)/sizeof(*frontTiles)==ice::Hearth+1,"Incomplete front camera artwork");
+}
+
+void frontRoom(Node *parent,int id,int theme) {
+    const auto path="interior/front/room"+std::to_string(id)+".webp";
+    auto shell=Sprite::create(path);
+    if (!shell) return;
+    shell->setPosition(frontWidth/2,frontHeight/2);
+    if (ice::roomSpecs[id].theme!=theme) {
+        const Color3B finishes[]={{255,241,219},{255,253,244},{182,151,132},{240,241,237},{220,237,216}};
+        shell->setColor(finishes[theme]);
+    }
+    parent->addChild(shell,-1);
+}
+
+Node *frontPiece(Node *parent,const ice::PlacedItem &p,int id) {
+    const auto &asset=ice::furnishings[p.kind];
+    const bool rug=asset.placement=='r';
+    const auto world=ice::roomPosition(p,id);
+    const auto point=frontProject(world,id);
+    auto node=Node::create();
+    const int depth=rug?1:1000-int(std::round(100*world.y));
+    parent->addChild(node,depth);
+    node->setPosition(point.x,point.y);
+    // Omit the removed front wall and pieces between the eye and the near edge.
+    if (!point.visible ||
+        (p.onWall() && ice::wallSide(p)==ice::South)) return node;
+    auto facing=pose(p);
+    const int modelId=builtInModel(p.kind)?p.kind:asset.art;
+    Sprite *sprite=nullptr;
+    const float unit=point.unit*p.scale/100.f;
+    if (modelId>=0 && modelId<=ice::Hearth) {
+        const int facingIndex=facing.mirrored?(4-facing.rotation())%4:facing.rotation();
+        const auto &tile=frontTiles[modelId][facingIndex];
+        const std::string sheet=modelId<ice::Cloud?"toys":"home";
+        sprite=Sprite::create("interior/front/"+sheet+std::to_string(tile.page)+".webp",
+                               Rect(tile.x,tile.y,tile.width,tile.height));
+        if (!sprite) return node;
+        const float sx=unit/tile.pixelsPerMetre;
+        // Floor mats recede faster in the foreground than upright furniture.
+        const float sy=sx*(rug?std::max(.75f,std::min(2.2f,(.735f*frontHeight-point.y)/(.31f*frontHeight))):1.f);
+        sprite->setScaleX(sx);sprite->setScaleY(sy);
+        sprite->setPosition((facing.mirrored?-tile.dx:tile.dx)*sx,tile.dy*sy);
+    } else {
+        // Imported catalogs have no frontal render. Preserve their custom image.
+        Vec2 offset;float pixels;
+        sprite=model(p.kind,p.style,offset,pixels);
+        if (!sprite) return node;
+        sprite->setScale(unit*tileMetres/pixels);
+        sprite->setRotation(facing.rotation()*90.f);
+        sprite->setPosition(0,sprite->getBoundingBox().size.height*.5f);
+    }
+    sprite->setFlippedX(facing.mirrored);
+    sprite->setName("model");
+    auto tint=finishColor(p.kind,p.style);
+    if (modelId>=0 && modelId<ice::Cloud && p.style)
+        tint=p.style==1?Color3B(164,255,227):Color3B(231,186,255);
+    sprite->setColor(tint);
+    if (!p.onWall()) {
+        auto f=ice::footprint(p);
+        float w=f.width*point.unit*1.55f;
+        float h=f.depth*point.unit*.59f;
+        auto shadow=surface(node,"round.png",{-w/2,-h/2,w,h});
+        if (shadow) shadow->setOpacity(rug?70:173);
+        if(p.kind==ice::Brass || p.kind==ice::Nightstand || p.kind==ice::Lamp)
+            surface(node,"glow.png",{-unit*.67f,(f.height*.87f)*point.unit-unit*.67f,
+                                      unit*1.34f,unit*1.34f},1);
+    }
+    node->addChild(sprite,2);
+    return node;
+}
+
 int roomAt(Vec2 q,int foreground) {
     if(onFloor(q,foreground)) return foreground;
     for(int i=ice::houseRoomCount-1;i>=0;--i) if(onFloor(q,i)) return i;

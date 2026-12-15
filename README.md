@@ -51,7 +51,7 @@ Open the map from the pause menu or from the title after clearing level 1. The m
 
 ### Pet Home 1.11.0
 
-Select **Pet home** above Pets on the campaign map. The selected penguin wears its equipped hat. The home uses natural oak, plaster, travertine, soft textiles and sage cabinetry. The furnished plan and individual rooms share one straight-down camera. On entry the room fills the space between the header and bottom controls. The camera can crop the sides on a narrow display.
+Select **Pet home** above Pets on the campaign map. The selected penguin wears its equipped hat. The home uses natural oak, plaster, travertine, soft textiles and sage cabinetry. The furnished plan always looks straight down. Rooms open in **Top view** and fill the space between the header and bottom controls. The camera can crop the sides on a narrow display.
 
 | Room | Opens after | Starter furniture |
 | --- | --- | --- |
@@ -70,6 +70,10 @@ On the **House plan**, tap an open room to enter. **Next room** skips locked roo
 Open **Furniture** to move items or drag a new one onto an unlocked floor. The drawer remembers its own zoom and pan so you can position objects along the walls. **Done** closes it and restores the larger view.
 
 **All furniture** contains 24 modern pieces and 24 original items. Each room holds up to 24 pieces. Tap a piece to rotate, flip, resize or put it away. A red outline indicates an obstruction. Rugs can go under furniture. Peach is free. Buying a Mint or Berry finish unlocks it across the house. Berry becomes available at map level 5.
+
+Tap **Front view** in any of the seven rooms to look toward the back wall. Swipe horizontally to see both sides, even at 100%. Pinch or use **−** and **+** to zoom up to 250%. Tap the percentage to recenter. **Top view** returns to the previous overhead framing. Each room remembers its camera settings until you leave Pet Home.
+
+The front camera cuts away the near wall and objects within 0.91 m of it. For exact placement, tap a visible piece or open **Furniture**. Editing and style previews use the overhead camera. **Done** takes you back to the selected view.
 
 In **Room styles**, choose **Keep my layout** to change only the finish. **Furnished layout** stages the selected room again. Review the preview before replacing your layout. The first four save IDs still represent the lounge, bedroom, kitchen and study. Unedited 1.9.9 and 1.10.0 layouts receive the new furniture. Customized layouts retain their pieces, finishes and saved coordinates, although changing the dimensions can move their physical positions.
 
