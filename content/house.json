@@ -5,7 +5,7 @@
       "id": 0,
       "name": "roomLounge",
       "width": 6.5,
-      "depth": 6,
+      "depth": 7.6,
       "theme": 0,
       "shape": "Rectangle",
       "attach": -1,
@@ -27,8 +27,8 @@
         ],
         "bands": [
           [
-            -3.0,
-            3.0,
+            -3.8,
+            3.8,
             -3.25,
             3.25,
             -3.25,
@@ -62,7 +62,7 @@
       "id": 1,
       "name": "roomBedroom",
       "width": 5.3,
-      "depth": 5,
+      "depth": 6.35,
       "theme": 1,
       "shape": "Rectangle",
       "attach": 0,
@@ -80,12 +80,12 @@
       "layout": {
         "center": [
           -0.6,
-          5.5
+          6.975
         ],
         "bands": [
           [
-            -2.5,
-            2.5,
+            -3.175,
+            3.175,
             -2.65,
             2.65,
             -2.65,
@@ -115,7 +115,7 @@
       "id": 2,
       "name": "roomKitchen",
       "width": 6.5,
-      "depth": 5.2,
+      "depth": 6.9,
       "theme": 4,
       "shape": "Rectangle",
       "attach": 0,
@@ -138,12 +138,12 @@
       "layout": {
         "center": [
           0.0,
-          -5.6
+          -7.25
         ],
         "bands": [
           [
-            -2.6,
-            2.6,
+            -3.45,
+            3.45,
             -3.25,
             3.25,
             -3.25,
@@ -177,7 +177,7 @@
       "id": 3,
       "name": "roomStudy",
       "width": 3.5,
-      "depth": 5,
+      "depth": 6.35,
       "theme": 2,
       "shape": "Rectangle",
       "attach": 4,
@@ -200,12 +200,12 @@
       "layout": {
         "center": [
           7.3,
-          5.5
+          6.975
         ],
         "bands": [
           [
-            -2.5,
-            2.5,
+            -3.175,
+            3.175,
             -1.75,
             1.75,
             -1.75,
@@ -235,7 +235,7 @@
       "id": 4,
       "name": "roomRightLounge",
       "width": 5.8,
-      "depth": 6,
+      "depth": 7.6,
       "theme": 2,
       "shape": "Rectangle",
       "attach": 0,
@@ -262,8 +262,8 @@
         ],
         "bands": [
           [
-            -3.0,
-            3.0,
+            -3.8,
+            3.8,
             -2.9,
             2.9,
             -2.9,
@@ -298,7 +298,7 @@
       "id": 5,
       "name": "roomBathroom",
       "width": 3.5,
-      "depth": 5,
+      "depth": 6.35,
       "theme": 3,
       "shape": "Rectangle",
       "attach": 1,
@@ -316,12 +316,12 @@
       "layout": {
         "center": [
           3.8,
-          5.5
+          6.975
         ],
         "bands": [
           [
-            -2.5,
-            2.5,
+            -3.175,
+            3.175,
             -1.75,
             1.75,
             -1.75,
@@ -347,7 +347,7 @@
       "id": 6,
       "name": "roomDining",
       "width": 5.8,
-      "depth": 5.2,
+      "depth": 6.9,
       "theme": 0,
       "shape": "Rectangle",
       "attach": 2,
@@ -370,12 +370,12 @@
       "layout": {
         "center": [
           6.15,
-          -5.6
+          -7.25
         ],
         "bands": [
           [
-            -2.6,
-            2.6,
+            -3.45,
+            3.45,
             -2.9,
             2.9,
             -2.9,

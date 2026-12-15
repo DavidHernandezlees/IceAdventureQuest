@@ -2,6 +2,7 @@
 #include "RoomProjection.h"
 #include "base/CCRefPtr.h"
 #include "InteriorCamera.h"
+#include "platform/CCGLView.h"
 #include "ui/UILayout.h"
 #include <functional>
 namespace cocos2d { class Label; }
@@ -11,6 +12,7 @@ public:
     static InteriorRoom *create(int mapLevel, const std::function<void()> &back);
     static cocos2d::ui::Widget *mapButton(const std::function<void()> &open);
     bool goBack();
+    void onExit() override;
 private:
     enum Page { Catalog, Editor, Rooms, Inventory };
     struct Target {
@@ -26,10 +28,11 @@ private:
     void showCatalog();
     void catalogTile(int index,cocos2d::Rect bounds,bool full);
     void showInventory();
-    interior::View view() const {
-        return overview?interior::View::Plan:(opposite[roomId]?interior::View::Opposite:interior::View::Corner);
+    bool expanded() const {return drawer || page!=Catalog;}
+    int cameraIndex() const {
+        int index=overview?ice::houseRoomCount:roomId;
+        return expanded()?index+ice::houseRoomCount+1:index;
     }
-    int cameraIndex() const {return overview?2*ice::houseRoomCount:2*roomId+opposite[roomId];}
     interior::Camera &camera() {return cameras[cameraIndex()];}
     cocos2d::Vec2 scenePoint(cocos2d::Vec2 point) const;
     void cameraMove(cocos2d::Vec2 oldFocus,cocos2d::Vec2 newFocus,float zoom);
@@ -61,7 +64,13 @@ private:
     ice::RoomDesign draft;
     std::array<std::vector<ice::RoomDesign>,ice::houseRoomCount> histories;
     int roomId=0, touchedRoom=-1;
-    bool overview=false;
+    bool overview=true, drawer=false;
+    float floorY=0,top=0;
+    cocos2d::Rect viewportRect,display;
+    cocos2d::Size previousSize;
+    ResolutionPolicy previousPolicy=ResolutionPolicy::SHOW_ALL;
+    interior::Frame framing{};
+
     ice::PlacedItem originalPiece{ice::Chair,360,112};
     std::string notice;
     cocos2d::Node *scene=nullptr;
@@ -71,8 +80,8 @@ private:
     std::array<cocos2d::Node *,ice::houseRoomCount> planLayers{};
     std::vector<Target> targets;
 
-    std::array<bool,ice::houseRoomCount> opposite{};
-    std::array<interior::Camera,2*ice::houseRoomCount+1> cameras;
+    std::array<interior::Camera,2*(ice::houseRoomCount+1)> cameras;
+    std::array<bool,ice::houseRoomCount> visited{};
     cocos2d::Label *zoomLabel=nullptr;
     int finger=-1, second=-1, pressed=-1, grabbed=-1;
     bool gesture=false, panning=false;

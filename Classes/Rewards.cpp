@@ -191,6 +191,45 @@ static bool previousStarter(int index,const RoomDesign &layout) {
     };
     return index>=0 && index<4 && layout==stock[index];
 }
+// Compare the saved coordinates from 1.10.0, before applying the taller floor plan.
+// A changed style, pose, order or empty layout is a player edit.
+static bool originalApartment(int index,const RoomDesign &layout) {
+    struct Item { int kind,x,y,scale,turns; };
+    struct Stock { int theme; std::vector<Item> pieces; };
+    static const Stock stock[]={
+        {0,{{26,298,175,120,0},{24,280,272,100,0},{27,291,188,100,0},
+            {25,111,145,100,3},{28,80,253,100,0},{29,65,307,100,0},
+            {47,581,280,100,1},{33,214,17,100,2},{46,448,446,100,0}}},
+        {1,{{26,227,164,116,0},{30,243,301,100,0},{31,51,296,100,0},
+            {31,449,296,100,0},{32,613,306,96,0},{33,263,13,100,2},
+            {29,67,22,100,0},{46,430,489,100,0}}},
+        {4,{{36,281,307,100,0},{38,82,303,100,0},{37,126,172,100,3},
+            {35,347,145,100,0},{43,277,80,100,2},{43,413,80,100,2},
+            {29,652,21,100,0},{33,602,289,100,1}}},
+        {2,{{44,100,272,100,3},{45,449,282,100,0},{43,426,210,100,2},
+            {26,473,204,83,0},{25,586,38,100,1},{28,374,24,100,0},
+            {29,662,137,82,0},{46,422,436,100,3}}},
+        {2,{{34,148,269,100,3},{26,317,227,116,1},{24,447,234,100,1},
+            {27,306,218,100,1},{25,306,74,100,2},{28,653,168,100,0},
+            {29,76,30,100,0},{44,609,308,100,0},{46,394,436,100,0}}},
+        {3,{{39,324,304,100,0},{40,131,193,100,3},{41,643,185,100,1},
+            {26,463,205,52,0},{29,602,23,85,0}}},
+        {0,{{26,360,144,120,0},{42,360,161,100,0},{43,292,221,100,0},
+            {43,292,101,100,2},{43,175,161,100,3},{43,428,221,100,0},
+            {43,428,101,100,2},{43,545,161,100,1},{33,333,303,100,0},
+            {46,475,467,100,0},{29,65,308,100,0},{28,650,27,100,0}}},
+    };
+    if(index<0 || index>=int(sizeof(stock)/sizeof(*stock))) return false;
+    const auto &base=stock[index];
+    if(layout.theme!=base.theme || layout.pieces.size()!=base.pieces.size()) return false;
+    for(size_t i=0;i<base.pieces.size();++i) {
+        const auto &a=base.pieces[i];
+        const auto &b=layout.pieces[i];
+        if(a.kind!=b.kind || a.x!=b.x || a.y!=b.y || a.scale!=b.scale ||
+           a.turns!=b.turns || b.flipped || b.style!=0) return false;
+    }
+    return true;
+}
 bool Rewards::decode(const std::string &json, unsigned &revision) {
     rapidjson::Document d;
     d.Parse(json.c_str());
@@ -253,6 +292,7 @@ bool Rewards::decode(const std::string &json, unsigned &revision) {
             // The campaign frontier belongs to the map, not to this wallet.
             if (r.roomPrice(room,1)!=0) return false;
             if (slots==24 && decorSlots>=48 && previousStarter(index,room)) return true;
+            if (slots==48 && originalApartment(index,room)) return true;
             (index==0 ? r.design : r.otherRooms[index-1])=std::move(room);
             return true;
         };

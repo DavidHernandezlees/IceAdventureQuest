@@ -111,48 +111,54 @@ RoomDesign furnished(int theme,int id) {
     };
     switch(id) {
     case Lounge:
-        put(Wool,-.60f,.43f,0,120);
-        put(Cloud,-.75f,1.8f);put(Travertine,-.63f,.46f);
-        put(Reading,-2.29f,-.25f,3);put(Brass,-2.54f,1.65f);
-        put(Olive,-2.69f,2.46f);put(Hearth,2.84f,1.47f,1);
-        put(Sideboard,-1.35f,-2.61f,2);art(North,-.73f,1.26f);
+        put(Wool,-.55f,.81f,0,120);
+        put(Cloud,-.58f,2.24f,0,120);put(Travertine,-.55f,.76f,0,112);
+        put(Reading,-2.39f,.30f,3);put(Brass,-2.60f,2.01f);
+        put(Olive,-2.58f,3.16f,0,120);put(Hearth,2.84f,1.91f,1,117);
+        put(Sideboard,-.86f,-3.42f,2,120);put(Olive,2.55f,-2.95f,0,117);
+        put(Reading,-2.18f,-1.65f,2);put(Library,-2.95f,-2.84f,3);
+        art(North,-.73f,1.26f);
         break;
     case Bedroom:
-        put(Wool,-.79f,.20f,0,116);put(Linen,-.79f,1.27f);
-        put(Nightstand,-2.22f,1.99f);put(Nightstand,.64f,1.99f);
-        put(Closet,1.74f,2.07f,0,96);put(Sideboard,-.89f,-2.13f,2);
-        put(Olive,-2.09f,-1.88f);art(North,-.79f,1.43f);
+        put(Wool,-.79f,.55f,0,120);put(Linen,-.79f,1.72f,0,115);
+        put(Nightstand,-2.24f,2.43f);put(Nightstand,.70f,2.43f);
+        put(Closet,2.16f,1.95f,1,120);put(Closet,2.16f,.19f,1,80);
+        put(Sideboard,-.38f,-2.78f,2,120);
+        put(Olive,-2.06f,-2.48f,0,114);put(Reading,-1.97f,-1.12f,3);
+        art(North,-.79f,1.43f);
         break;
     case RightLounge:
-        put(Media,-2.52f,1.29f,3);put(Wool,-.46f,.82f,1,116);
-        put(Cloud,.99f,.82f,1);put(Travertine,-.48f,.85f,1);
-        put(Reading,-.43f,-1.42f,2);put(Brass,2.34f,.13f);
-        put(Olive,-2.26f,-2.20f);put(Library,1.95f,2.68f);
+        put(Media,-2.52f,1.53f,3);put(Wool,-.28f,.70f,1,120);
+        put(Cloud,1.11f,.95f,1,120);put(Travertine,-.48f,.95f,1,116);
+        put(Reading,-.66f,-1.54f,2);put(Brass,2.34f,.13f);
+        put(Olive,-2.19f,-2.94f,0,120);put(Library,1.92f,3.38f);
+        put(Sideboard,.23f,-3.38f,2,120);put(Olive,2.30f,3.02f);
         art(North,-1.44f,1.22f);
         break;
     case Kitchen:
-        put(RangeHood,-.74f,2.09f);put(Fridge,-2.53f,2.02f);
-        put(Sink,-2.75f,.12f,3);put(Island,-.12f,-.22f);
-        put(OakChair,-.75f,-1.23f,2);put(OakChair,.48f,-1.23f,2);
-        put(Olive,2.66f,-1.98f);put(Sideboard,2.91f,1.39f,1);
-        break;
+        put(RangeHood,-.54f,2.88f,0,119);put(Fridge,-2.57f,2.77f,0,120);
+        put(Sink,-2.71f,.71f,3,120);put(Island,-.15f,-.35f,0,120);
+        for(int i:{-1,0,1}) put(OakChair,i*.98f-.15f,-1.49f,2);
+        put(Olive,2.53f,-2.70f,0,120);put(Sideboard,2.80f,1.64f,1,120);
+        put(Closet,-2.77f,-1.95f,3,120);break;
     case Bathroom:
-        put(Bath,-.11f,1.88f);put(Vanity,-1.21f,.35f,3);
-        put(Toilet,1.13f,.36f,1);put(Wool,.37f,.61f,0,52);
-        put(Olive,1.03f,-1.92f,0,85);break;
+        put(Bath,-.06f,2.18f,0,120);put(Vanity,-1.24f,.47f,3,111);
+        put(Toilet,1.06f,.32f,1,120);put(Wool,.27f,.55f,1,61);
+        put(Olive,1.03f,-2.32f,0,119);put(Sideboard,-.64f,-2.80f,2,94);break;
     case Dining:
-        put(Wool,0,0,0,120);put(OakTable,0,0);
+        put(Wool,0,0,0,120);put(OakTable,0,0,0,120);
         for(int i:{-1,1}) {
-            put(OakChair,i*.54f,.91f);put(OakChair,i*.54f,-.91f,2);
-            put(OakChair,i*1.48f,0,i<0?3:1);
+            put(OakChair,i*.65f,1.11f,0,118);put(OakChair,i*.65f,-1.11f,2,118);
+            put(OakChair,i*1.72f,0,i<0?3:1,118);
         }
-        put(Sideboard,-.21f,2.18f);art(North,-.21f,1.34f);
-        put(Olive,-2.35f,2.08f);put(Brass,2.31f,-2.03f);break;
+        put(Sideboard,-.21f,2.99f,0,120);art(North,-.21f,1.34f);
+        put(Olive,-2.16f,2.60f,0,120);put(Brass,2.24f,-2.55f);
+        put(Olive,-2.21f,-2.64f,0,117);put(Closet,2.46f,2.12f,1,120);break;
     case Study:
-        put(Library,-1.51f,1.22f,3);put(Work,.28f,1.65f);
-        put(OakChair,.29f,.71f,2);put(Wool,.28f,.61f,0,83);
-        put(Reading,.91f,-1.56f,1);put(Brass,.06f,-1.99f);
-        put(Olive,1.29f,-.34f,0,82);art(West,-.81f,1.22f);
+        put(Library,-1.43f,1.69f,3,115);put(Work,.28f,2.16f,0,120);
+        put(OakChair,.29f,1.13f,2,114);put(Wool,.28f,1.10f,0,91);
+        put(Reading,.89f,-1.93f,1,120);put(Brass,.08f,-2.66f);
+        put(Olive,1.23f,-.20f,0,101);art(West,-.81f,1.22f);
         break;
     }
     fitPreset(d,id);

@@ -208,7 +208,7 @@ int main() {
     const auto &den = ice::roomSpecs[0];
     assert(std::abs(point.x + ice::footprint(sofa).width/2 - (den.width/2 - .06f)) < .001f);
     assert(std::abs(point.y - ice::footprint(sofa).depth/2 + (den.depth/2 - .06f)) < .001f);
-    ice::setRoomPosition(table,{1.5f,2.6f,0},false);
+    ice::setRoomPosition(table,{den.doors[0].at,den.depth/2-.4f,0},false);
     assert(!ice::canPlace(floor,1)); // Door clearance.
     floor.pieces.emplace_back(ice::Art,510,430);
     auto &picture=floor.pieces.back();
@@ -289,17 +289,32 @@ int main() {
     }
     const auto starter=ice::villageLounge();
     for (int i=0;i<int(starter.pieces.size());++i) assert(ice::canPlace(starter,i));
-    for (const auto &room:ice::roomSpecs) {
-        const ice::RoomPoint point{.74f,-1.13f,0};
-        const auto corner=interior::lens(interior::View::Corner);
-        const auto opposite=interior::lens(interior::View::Opposite);
-        auto a=corner.screen(point,room),b=opposite.screen(point,room);
-        assert(std::abs(a.x+b.x-720)<.001f && std::abs(a.y+b.y-590)<.001f);
-        for (auto view:{corner,opposite}) {
-            auto p=view.screen(point,room),q=view.floor(p.x,p.y,room);
-            assert(std::abs(q.x-point.x)<.001f && std::abs(q.y-point.y)<.001f);
+    for (float height:{720.f,1080.f,1400.f}) {
+        auto plan=interior::frame(-1,720,height);
+        for (int i=0;i<ice::houseRoomCount;++i) {
+            const auto &r=ice::roomSpecs[i];
+            auto room=interior::frame(i,720,height);
+            assert(std::abs(room.cx-r.x*interior::metre)<.001f);
+            assert(std::abs(room.cy-r.y*interior::metre)<.001f);
+            assert(r.width*interior::metre*room.scale*room.fill>=719.99f);
+            assert(r.depth*interior::metre*room.scale*room.fill>=height-.01f);
+            for(int sign:{-1,1}) {
+                assert(std::abs((r.x+sign*r.width/2)*interior::metre-plan.cx)*plan.scale<360);
+                assert(std::abs((r.y+sign*r.depth/2)*interior::metre-plan.cy)*plan.scale<height/2);
+            }
         }
     }
+    // The 1.10.0 starter is refreshed independently in each room.
+    std::ifstream previous("tests/fixtures/stock-1.10.0.json");
+    std::string oldHome;
+    std::getline(previous,oldHome);
+    assert(restored.decode(oldHome,revision));
+    for(int i=0;i<ice::houseRoomCount;++i) assert(restored.room(i)==home.room(i));
+    auto moved=oldHome.find("[26,0,298,");
+    assert(moved!=std::string::npos);
+    oldHome.replace(moved+6,3,"299");
+    assert(restored.decode(oldHome,revision));
+    assert(restored.room(0).pieces.front().x==299 && restored.room(1)==home.room(1));
     // An older 24-piece wallet opens after the developer appends rooms and toys.
     const std::string v6="[6,25,500,-1,0,0,0,0,0,0,3,3,0,1,0,0,0,0,0,0,0,[],0,"
         "[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,3],[0,[23,1,360,112,100,false]],[[1],[3],[2]]]";
@@ -325,16 +340,13 @@ int main() {
         std::set<int> angles;
         for (int r=0;r<4;++r) {
             const auto pose=interior::pose(item);
-            const int image=pose.image(interior::View::Corner);
-            angles.insert(image);
-            assert(image!=pose.image(interior::View::Opposite) && pose.image(interior::View::Plan)==1);
+            angles.insert(pose.rotation());
             assert(item.turns==r && item.flipped==flip);
             if (item.onWall()) {
                 assert(ice::wallSide(item)==static_cast<ice::Wall>(r));
-                auto camera=interior::lens(ice::oppositeWall(ice::wallSide(item))?interior::View::Opposite:interior::View::Corner);
-                auto world=ice::roomPosition(item);auto point=camera.screen(world,ice::roomSpecs[0]);
-                ice::Wall side;auto hit=camera.wall(point.x,point.y,ice::roomSpecs[0],side);
-                assert(side==ice::wallSide(item) && std::abs(hit.z-world.z)<.001f);
+                auto world=ice::roomPosition(item);
+                assert(interior::nearestWall(world.x,world.y,ice::roomSpecs[0])==ice::wallSide(item));
+                assert(pose.rotation()==int(ice::wallSide(item)));
             } else {
                 auto q=ice::roomPosition(item);auto size=ice::footprint(item);
                 assert(std::abs(q.x-anchor.x)<.035f && std::abs(q.y-anchor.y)<.035f);
@@ -375,6 +387,11 @@ int main() {
     assert(camera.zoom==2.5f && camera.x==-1080 && camera.y==0);
     camera.focus(0,0,0,0,.25f);
     assert(camera.zoom==.75f && camera.x==90 && camera.y==90);
+    camera.focus(360,700,360,700,1,720,1400);
+    camera.focus(360,700,360,700,2,720,1400);
+    assert(camera.x==-360 && camera.y==-700);
+    camera.focus(0,0,-9999,-9999,2,720,1400);
+    assert(camera.x==-720 && camera.y==-1400);
     std::ifstream source("Resources/level/1.txt");
     std::ostringstream json;json<<source.rdbuf();
     for(int item=0;item<4;++item) {

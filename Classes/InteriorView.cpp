@@ -2,85 +2,69 @@
 #include "HouseShell.h"
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <string>
 
 USING_NS_CC;
 namespace interior {
 namespace {
 #include "InteriorSprites.inc"
-constexpr float tile=320, tileMetres=3.36f, isoAnchor=tile*(.5f+.60f/tileMetres);
-const char *const viewFiles[]={"iso","top","reverse","ne","sw"};
-const int *crop(int kind,int style,int imageView) {
+#include "PortraitModels.inc"
+constexpr float tileMetres=3.36f;
+bool builtInModel(int kind) {
     const auto &f=ice::furnishings[kind];
-    return f.art<0?f.crop[imageView]:spriteRects[imageView][style][f.art];
+    return kind>=ice::Cloud && kind<=ice::Hearth && f.art<0 &&
+           std::strcmp(f.image,modelSources[kind-ice::Cloud])==0;
 }
-Sprite *model(int kind,int style,int imageView) {
-    const auto &f=ice::furnishings[kind];const auto r=crop(kind,style,imageView);
-    if(f.art<0) {
-        auto path=std::string("interior/custom/")+f.image+"-"+viewFiles[imageView]+".png";
-        auto sprite=Sprite::create(path,Rect(r[0],r[1],r[2],r[3]));
-        return sprite;
+Sprite *model(int kind,int style,Vec2 &offset,float &pixels) {
+    const auto &f=ice::furnishings[kind];
+    if(builtInModel(kind)) {
+        pixels=512;
+        int n=kind-ice::Cloud;
+        float x=std::ceil(f.shape.width*pixels/(2*tileMetres))+3;
+        float y=std::ceil(f.shape.depth*pixels/(2*tileMetres))+3;
+        return Sprite::create(n<12?"interior/portrait/furniture0.webp":"interior/portrait/furniture1.webp",
+            Rect((n%4+.5f)*pixels-x,((n%12)/4+.5f)*pixels-y,2*x,2*y));
     }
-    const auto path=std::string("interior/iso/")+viewFiles[imageView]+std::to_string(style)+".webp";
-    return Sprite::create(path,Rect((f.art%4)*tile+r[0],(f.art/4)*tile+r[1],r[2],r[3]));
+    pixels=320;
+    auto r=f.art<0?f.crop[1]:spriteRects[1][style][f.art];
+    offset={r[0]+r[2]*.5f-pixels*.5f,pixels*.5f-r[1]-r[3]*.5f};
+    if(f.art<0) return Sprite::create(std::string("interior/custom/")+f.image+"-top.png",Rect(r[0],r[1],r[2],r[3]));
+    return Sprite::create("interior/iso/top"+std::to_string(style)+".webp",
+        Rect((f.art%4)*pixels+r[0],(f.art/4)*pixels+r[1],r[2],r[3]));
 }
 Color3B finishColor(int kind,int style) {
     if(ice::furnishings[kind].art>=0 || style==0) return Color3B::WHITE;
     return style==1?Color3B(189,245,226):Color3B(251,203,232);
 }
-Vec2 floorFromScreen(Vec2 point,View view,int id) {
-    if(view==View::Plan) {
-        auto frame=planRoom(id);auto k=planScale();
-        return {(point.x-frame.getMidX())/k,(point.y-frame.getMidY())/k};
-    }
-    auto p=lens(view).floor(point.x,point.y,ice::roomSpecs[id]);
-    return {p.x,p.y};
+int depth(const ice::PlacedItem &p) {
+    if(ice::furnishings[p.kind].placement=='r') return 10;
+    return p.onWall()?30:20;
 }
-int depth(const ice::PlacedItem &p,int id,View view) {
-    if (ice::furnishings[p.kind].placement=='r') return 4;
-    if (p.onWall()) return 6;
-    return floorDepth(ice::roomPosition(p,id),view);
+Vec2 position(const ice::PlacedItem &p,int id) {
+    auto q=ice::roomPosition(p,id);
+    return planPoint(q.x,q.y,id);
 }
-}
-int floorDepth(ice::RoomPoint q,View view) {
-    return 2000+int(std::round(110*(lens(view).rightY*q.x-lens(view).rightX*q.y)));
 }
 int roomAt(Vec2 q,int foreground) {
-    if(onFloor(q,View::Plan,foreground)) return foreground;
-    for(int i=ice::houseRoomCount-1;i>=0;--i) if(onFloor(q,View::Plan,i)) return i;
+    if(onFloor(q,foreground)) return foreground;
+    for(int i=ice::houseRoomCount-1;i>=0;--i) if(onFloor(q,i)) return i;
     return -1;
 }
-bool onWall(Vec2 point,View view,int id) {
-    ice::Wall side;const auto &r=ice::roomSpecs[id];
-    const auto p=lens(view).wall(point.x,point.y,r,side);
-    if (p.z<0 || p.z>2.85f) return false;
-    auto range=ice::wallSpan(r,side);
-    float along=side==ice::East || side==ice::West?p.y:p.x;
-    return along>=range.low && along<=range.high;
+bool onFloor(Vec2 point,int id) {
+    auto q=(point-planPoint(0,0,id))/metre;
+    return ice::insideFloor(ice::roomSpecs[id],q.x,q.y);
 }
-bool onFloor(Vec2 point,View view,int id) {
-    auto q=floorFromScreen(point,view,id);auto &r=ice::roomSpecs[id];
-    return ice::insideFloor(r,q.x,q.y);
-}
-Vec2 position(const ice::PlacedItem &p,View view,int id) {
-    auto q=ice::roomPosition(p,id);
-    return view==View::Plan?planPoint(q.x,q.y,id):project(q.x,q.y,q.z,id,view);
-}
-void positionAt(ice::PlacedItem &p,Vec2 point,View view,int id) {
-    auto q=ice::roomPosition(p,id); const auto &r=ice::roomSpecs[id];
-    ice::Wall side=ice::North;
-    if (view==View::Plan || !p.onWall()) {
-        auto xy=floorFromScreen(point,view,id);q.x=xy.x;q.y=xy.y;
-        float distances[]={r.depth/2-q.y,r.width/2-q.x,r.depth/2+q.y,r.width/2+q.x};
-        side=static_cast<ice::Wall>(std::min_element(distances,distances+4)-distances);
-    } else {
-        q=lens(view).wall(point.x,point.y,r,side);
-    }
-    if (p.onWall()) ice::mount(p,q,side,id);
+void positionAt(ice::PlacedItem &p,Vec2 point,int id) {
+    auto xy=(point-planPoint(0,0,id))/metre;
+    ice::RoomPoint q{xy.x,xy.y,ice::roomPosition(p,id).z};
+    if (p.onWall()) ice::mount(p,q,nearestWall(q.x,q.y,ice::roomSpecs[id]),id);
     else ice::setRoomPosition(p,q,false,id);
 }
 void thumbnail(Node *parent,int kind,int style,Rect box) {
-    auto sprite=model(kind,style,0);
+    if(kind<0 || kind>=ice::decorSlots) return;
+    float pixels;Vec2 offset;
+    auto sprite=model(kind,style,offset,pixels);
     if (!sprite) return;
     sprite->setColor(finishColor(kind,style));
     auto size=sprite->getContentSize();
@@ -88,9 +72,9 @@ void thumbnail(Node *parent,int kind,int style,Rect box) {
     sprite->setPosition(box.getMidX(),box.getMidY());
     parent->addChild(sprite);
 }
-void updateDrag(Node *node,const ice::PlacedItem &p,View view,int id,bool available) {
-    node->setPosition(position(p,view,id));
-    node->setLocalZOrder(depth(p,id,view));
+void updateDrag(Node *node,const ice::PlacedItem &p,int id,bool available) {
+    node->setPosition(position(p,id));
+    node->setLocalZOrder(depth(p));
     auto model=node->getChildByName("model");
     if (!model) return;
     model->setColor(available?finishColor(p.kind,p.style):Color3B(255,169,148));
@@ -103,53 +87,39 @@ void updateDrag(Node *node,const ice::PlacedItem &p,View view,int id,bool availa
     const auto f=ice::footprint(p);
     const float x=f.width/2+.035f,y=f.depth/2+.035f;
     Vec2 vertices[]={{-x,-y},{x,-y},{x,y},{-x,y}};
-    for (auto &v:vertices) {
-        if (view==View::Plan) v*=planScale();
-        else v=project(v.x,v.y,0,id,view)-Vec2(360,295);
-    }
+    for (auto &v:vertices) v*=metre;
     Color4F color=available?Color4F(.17f,.66f,.55f,.22f):Color4F(.84f,.28f,.20f,.36f);
     guide->drawSolidPoly(vertices,4,color);
     color.a=.95f;
     guide->drawPoly(vertices,4,true,color);
 }
-Node *piece(Node *parent,const ice::PlacedItem &p,View view,int id,bool selected) {
+Node *piece(Node *parent,const ice::PlacedItem &p,int id,bool selected) {
     auto node=Node::create();
-    parent->addChild(node,depth(p,id,view));
-    node->setPosition(position(p,view,id));
-    const bool overhead=view==View::Plan;
-    if (!overhead && p.onWall() && (view==View::Opposite)!=ice::oppositeWall(ice::wallSide(p))) return node;
+    parent->addChild(node,depth(p));
+    node->setPosition(position(p,id));
     auto facing=pose(p);
-    int imageView=facing.image(view);
-    const auto &asset=ice::furnishings[p.kind];
-    if (asset.art<0 && imageView>=3 && !asset.crop[imageView][2]) {
-        // Legacy three-image custom catalogs can be upgraded in the desktop editor.
-        imageView=imageView==3?0:2;
-        facing.mirrored=!facing.mirrored;
-    }
-    auto sprite=model(p.kind,p.style,imageView);
+    Vec2 center;
+    float pixels;
+    auto sprite=model(p.kind,p.style,center,pixels);
     if (!sprite) return node;
     sprite->setColor(finishColor(p.kind,p.style));
-    const auto r=crop(p.kind,p.style,imageView);
-    const auto camera=lens(view);
-    const float unit=camera.scale(ice::roomSpecs[id]);
-    const float scale=(overhead?planScale():unit)*tileMetres/tile*p.scale/100.f;
-    Vec2 center((r[0]+r[2]*.5f-tile*.5f)*scale,((overhead?tile*.5f:isoAnchor)-r[1]-r[3]*.5f)*scale);
+    const float scale=metre*tileMetres/pixels*p.scale/100.f;
+    if (facing.mirrored) center.x=-center.x;
+    for (int i=0;i<facing.rotation();++i) center={center.y,-center.x};
     sprite->setFlippedX(facing.mirrored);
-    if (overhead) {
-        if (facing.mirrored) center={-center.y,-center.x};
-        for (int i=0;i<facing.turns;++i) center={center.y,-center.x};
-        sprite->setRotation(90.f*(facing.turns-int(facing.mirrored)));
-    } else if (facing.mirrored) center.x=-center.x;
-    sprite->setName("model"); sprite->setPosition(center);sprite->setScale(scale);
+    sprite->setRotation(90.f*facing.rotation());
+    sprite->setName("model");sprite->setPosition(center*scale);sprite->setScale(scale);
     node->addChild(sprite,2);
-    auto f=ice::footprint(p);
-    if (ice::furnishings[p.kind].placement!='r' && !p.onWall()) {
-        auto shadow=DrawNode::create();
-        node->addChild(shadow);
-        const float rx=overhead?planScale()*.5f*f.width:unit*(std::abs(camera.rightX)*f.width+std::abs(camera.rightY)*f.depth)*.42f;
-        const float ry=overhead?planScale()*.5f*f.depth:unit*camera.tilt*(std::abs(camera.rightY)*f.width+std::abs(camera.rightX)*f.depth)*.38f;
-        for (float factor:{1.f,.83f,.65f})
-            shadow->drawSolidCircle({-1,1},1,0,32,rx*factor,ry*factor,Color4F(.13f,.09f,.06f,.13f));
+    const auto f=ice::footprint(p);
+    if (!p.onWall()) {
+        const float size=ice::furnishings[p.kind].placement=='r'?1.39f:1.59f;
+        float w=f.width*metre*size,h=f.depth*metre*size;
+        bool round=p.kind==ice::Bath || p.kind==ice::OakTable || p.kind==ice::OakChair ||
+                   p.kind==ice::Travertine || p.kind==ice::Brass || p.kind==ice::Olive || p.kind==ice::Toilet;
+        auto shadow=surface(node,round?"round.png":"contact.png",{-w/2+4,-h/2-6,w,h});
+        if(shadow) shadow->setOpacity(size<1.4f?88:180);
+        if(p.kind==ice::Brass || p.kind==ice::Nightstand || p.kind==ice::Lamp)
+            surface(node,"glow.png",{-110,-110,220,220},1);
     }
     if (selected) {
         const auto box=sprite->getBoundingBox();
