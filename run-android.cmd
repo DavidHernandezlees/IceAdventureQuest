@@ -18,9 +18,20 @@ if not defined GAME_ABI (echo Unsupported device CPU list: %DEVICE_ABIS%. Use an
 echo Building for %GAME_ABI%...
 call gradlew.bat :app:assembleDebug "-PgameAbi=%GAME_ABI%" -PresourcePreview
 if errorlevel 1 exit /b 1
-"%ADB%" install -r "proj.android\app\build\outputs\apk\debug\app-debug.apk"
-if errorlevel 1 exit /b 1
-"%ADB%" shell am start -W -n com.iceadventurequest.frosttrail.resources/com.iceadventurequest.game.GameActivity
+set "OUTPUT=proj.android\app\build\outputs"
+set "APP_ID=com.iceadventurequest.frosttrail.resources"
+set "VERSION_CODE="
+for /f "tokens=2 delims=:, " %%V in ('findstr /c:"versionCode" "%OUTPUT%\apk\debug\output-metadata.json"') do set "VERSION_CODE=%%V"
+if not defined VERSION_CODE (echo Cannot read the APK version code. & exit /b 1)
+set "OBB=main.%VERSION_CODE%.%APP_ID%.obb"
+set "REMOTE=/sdcard/Android/obb/%APP_ID%"
+if not exist "%OUTPUT%\obb\debug\%OBB%" (echo Cannot find %OBB%. Build without -PembedGameAssets. & exit /b 1)
+"%ADB%" install -r "%OUTPUT%\apk\debug\app-debug.apk" || exit /b 1
+"%ADB%" shell mkdir -p "%REMOTE%" || exit /b 1
+echo Installing %OBB%...
+"%ADB%" push "%OUTPUT%\obb\debug\%OBB%" "%REMOTE%/%OBB%.tmp" || exit /b 1
+"%ADB%" shell mv -f "%REMOTE%/%OBB%.tmp" "%REMOTE%/%OBB%" || exit /b 1
+"%ADB%" shell am start -W -n %APP_ID%/com.iceadventurequest.game.GameActivity
 exit /b %errorlevel%
 :device_error
 "%ADB%" devices -l

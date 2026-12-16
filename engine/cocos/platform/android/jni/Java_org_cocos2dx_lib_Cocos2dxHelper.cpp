@@ -114,6 +114,7 @@ int getObbAssetFileDescriptorJNI(const char* path, long* startOffset, long* size
             *size = array[2];
             methodInfo.env->ReleaseLongArrayElements(newArray, array, 0);
         }
+        methodInfo.env->DeleteLocalRef(newArray);
         
         methodInfo.env->DeleteLocalRef(methodInfo.classID);
         methodInfo.env->DeleteLocalRef(stringArg);
