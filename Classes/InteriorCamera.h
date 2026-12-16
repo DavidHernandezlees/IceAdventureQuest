@@ -2,8 +2,7 @@
 #include <algorithm>
 
 namespace interior {
-// A single fixed fit. Viewport size can change when the drawer opens, but
-// there is no player zoom or pan to persist between rooms.
+// A single fixed fit. Opening a popup never changes the room camera.
 struct Frame {
     float cx,cy,scale;
     float left(float width) const { return width*.5f-cx*scale; }

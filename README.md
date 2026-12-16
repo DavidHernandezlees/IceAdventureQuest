@@ -67,9 +67,11 @@ Complete the listed level to open its room. Existing campaign wins count. No pur
 
 The room opens in a fixed front view. The floor, ceiling and side walls extend to fill the display around your furniture. The penguin stays in Pets.
 
-On Android, turn the phone to move the controls from below the room to the right side. Tap the chevron on the edge of the landscape panel to hide it, then tap it again to restore it. Your selected piece, wallpaper preview and shop page stay in place. Rotation cancels an unfinished drag. Leaving Pet Home restores portrait mode.
+Tap a piece to highlight its outline and open a small popup next to it. Tap a finish to preview it. Choose **Arrange** to resize, flip, rotate, copy or put away the piece, or select **Recommended** for matching furniture. Drag a piece to move it. The popup hides during the drag and reappears at the new position. Valid moves and adjustments to an existing piece save immediately. Close the popup and tap **Undo** to reverse one.
 
-Tap a wall, an empty floor area or a piece of furniture to see four suggestions and five wall finishes. Tap **Edit** beside the item's name to move, turn, flip, resize, copy or put away that piece. The percentage in the editor changes only the selected piece. **Wallpaper** lets you preview four free patterns or return to the original wall. **Apply finish** saves the choice in that room without moving the furniture.
+Tap a different piece to switch directly to it. Tap empty space, the close button or Android Back to dismiss the popup and discard an unconfirmed preview. Turning the phone keeps the selection and preview, repositions the popup and cancels any unfinished drag. Leaving Pet Home restores portrait mode.
+
+Tap an empty wall or floor to see four suggestions and five wall finishes. **Wallpaper** lets you preview four free patterns or return to the original wall. **Room styles** lets you keep your layout or preview a furnished one. Opening a popup leaves the camera in place.
 
 The **Furniture shop** has 48 pieces. Browse **All furniture** or choose **Recommended** for suggestions based on the room or the last spot you tapped. Pick a finish to see prices, ownership and level requirements. Peach is free. Berry becomes available at map level 5. Previewing a piece costs nothing. **Buy & use** spends coins once for that piece and finish, then unlocks it across the house. Undoing placement keeps the purchase.
 

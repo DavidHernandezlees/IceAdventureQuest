@@ -11,22 +11,47 @@ inline int swipeStep(float dx,float dy,float spacing) {
 }
 constexpr const char *surfaceChanged="ice.petHome.surfaceChanged";
 
-// Coordinates are relative to the safe area. Controls keep the same local
-// units for drawing and hit testing, whether below or beside the room.
-struct Layout {
-    bool wide;
-    float panelX,panelWidth,panelScale,headerY;
-    float roomWidth,roomY,roomHeight;
-};
-inline Layout layout(float width,float height,float drawer,bool folded=false) {
+// All coordinates are relative to the safe area, in screen units. Keep
+// popups next to the subject, even if it is partly outside the camera.
+struct Focus { float left,bottom,right,top; };
+enum class Side { Below,Above,Right,Left,None };
+struct Popup { float x,y,scale; Side side; };
+constexpr float itemWidth=500, itemHeight=292;
+inline Popup popup(float width,float height,float w,float h,const Focus *item=nullptr) {
+    const float pad=std::min(18.f,std::min(width,height)*.04f);
+    const float limit=std::min((width-2*pad)/w,(height-2*pad)/h);
     const bool wide=width>height;
-    const float panelWidth=wide?std::min(height*.85f,width*.415f):std::min(width,720.f);
-    const float scale=std::min(panelWidth/720.f,height/690.f);
-    const float x=wide?width-panelWidth+(panelWidth-720*scale)*.5f:(width-720*scale)*.5f;
-    const float top=height/scale-96;
-    const float floor=wide?0:drawer*scale;
-    const float reserved=wide && folded?0:panelWidth;
-    return {wide,x,reserved,scale,top,wide?width-reserved:width,
-            floor,wide?height:top*scale-floor};
+    if (!item) {
+        const float scale=std::min(limit,wide?.91f:1.f);
+        return {(width-w*scale)*.5f,pad+(height-h*scale-2*pad)*.10f,scale,Side::None};
+    }
+
+    const float gap=26;
+    const float preferred=std::min(limit,wide?.98f:1.04f);
+    const float below=(item->bottom-pad-gap)/h, above=(height-item->top-pad-gap)/h;
+    const float right=(width-item->right-pad-gap)/w, left=(item->left-pad-gap)/w;
+    const float vertical=std::max(below,above), horizontal=std::max(left,right);
+    // Prefer a stable position below in portrait and to the right in
+    // landscape. Use the opposite axis if it fits at a more legible size.
+    const bool beside=std::min(preferred,horizontal)>std::min(preferred,vertical) ||
+                      (wide && horizontal>=preferred);
+    const float available=beside?horizontal:vertical;
+    const float scale=std::min(preferred,std::max(available,.82f));
+    const float pw=w*scale,ph=h*scale;
+    float x=(item->left+item->right-pw)*.5f,y=(item->bottom+item->top-ph)*.5f;
+    Side side;
+    if (beside) {
+        const bool after=right>=preferred || right>=left;
+        x=after?item->right+gap:item->left-gap-pw;
+        side=after?Side::Right:Side::Left;
+    } else {
+        const bool under=below>=preferred || below>=above;
+        y=under?item->bottom-gap-ph:item->top+gap;
+        side=under?Side::Below:Side::Above;
+    }
+    // An oversized model can fill the entire frame. Keep the buttons
+    // reachable and omit the pointer if the card must overlap its subject.
+    return {std::max(pad,std::min(width-pad-pw,x)),std::max(pad,std::min(height-pad-ph,y)),
+            scale,available+.001f<scale?Side::None:side};
 }
 }

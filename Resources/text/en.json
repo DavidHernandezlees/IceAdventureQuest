@@ -108,6 +108,8 @@
   "roomFull": "Room full. Put a piece away to add another.",
   "roomDrag": "Drag to place or move. Tap to edit.",
   "roomUndo": "Undo",
+  "roomArrange": "Arrange",
+  "roomFinishes": "Finishes",
   "roomNext": "Next",
   "roomCancel": "Cancel",
   "roomKeep": "Keep my layout",

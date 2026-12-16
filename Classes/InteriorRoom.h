@@ -12,7 +12,7 @@ public:
     bool goBack();
     void onExit() override;
 private:
-    enum Page { Catalog, Editor, Rooms, Ideas, Paper };
+    enum Page { Room, Catalog, Editor, Rooms, Ideas, Paper };
     struct Target {
         cocos2d::Rect box;
         std::function<void()> tap;
@@ -29,18 +29,20 @@ private:
     void shopCard(int kind,int style,cocos2d::Rect box);
     void choose(int kind,int style);
     bool previewing() const {return page==Paper || page==Rooms;}
+    bool overControls(cocos2d::Vec2 point) const;
     cocos2d::Vec2 controlPoint(cocos2d::Vec2 point) const;
     const ice::RoomDesign &saved() const;
     void togglePlan();
     void showCatalog();
-    bool expanded() const {return drawer || page!=Catalog;}
     void drawPlan();
     void movePlan(float offset);
     void stepPlan(int step);
     void enterPlan(bool openShop);
     void header(int room,int position);
-    void panelHandle(bool folded);
-    bool folded() const {return !overview && layout.wide && collapsed;}
+    void roomControls();
+    void popup(float w,float h);
+    void closeButton(float x,float y);
+    void showNotice();
     void drawFront();
     void releaseFrontRoom();
     cocos2d::Vec2 scenePoint(cocos2d::Vec2 point) const;
@@ -68,22 +70,22 @@ private:
     bool recommended=false,wall=false;
     cocos2d::Vec2 suggestionPoint;
     std::vector<int> related;
-    interior::Layout layout{};
     cocos2d::Node *controls=nullptr;
-    Page page=Catalog;
+    Page page=Room;
+    bool arranging=false;
     bool preset=false;
     int collection=0;
     std::function<void()> back;
     ice::RoomDesign draft;
     std::array<std::vector<ice::RoomDesign>,ice::houseRoomCount> histories;
     int roomId=0, touchedRoom=-1;
-    bool overview=true, drawer=false, collapsed=false;
+    bool overview=true;
     int focusRoom=0;
     bool swiping=false;
     float spacing=0, radius=0, rowY=0;
     std::array<cocos2d::Node *,5> circles{};
-    float floorY=0,top=0;
-    cocos2d::Rect viewportRect,display,safe;
+    float top=0;
+    cocos2d::Rect viewportRect,display,safe,popupRect;
     cocos2d::Size previousSize;
     ResolutionPolicy previousPolicy=ResolutionPolicy::SHOW_ALL;
 

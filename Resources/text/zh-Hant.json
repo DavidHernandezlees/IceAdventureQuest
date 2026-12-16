@@ -131,6 +131,8 @@
   "roomFull": "房間已滿，請先收起一件家具。",
   "roomDrag": "拖放家具，點選編輯。",
   "roomUndo": "復原",
+  "roomArrange": "調整",
+  "roomFinishes": "樣式",
   "roomNext": "下一個",
   "roomCancel": "取消",
   "roomKeep": "保留佈局",

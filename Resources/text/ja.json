@@ -131,6 +131,8 @@
   "roomFull": "家具を1つ片付けると追加できます。",
   "roomDrag": "ドラッグで配置・移動、タップで編集。",
   "roomUndo": "元に戻す",
+  "roomArrange": "配置",
+  "roomFinishes": "仕上げ",
   "roomNext": "次へ",
   "roomCancel": "キャンセル",
   "roomKeep": "配置を維持",

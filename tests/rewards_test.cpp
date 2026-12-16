@@ -362,20 +362,30 @@ int main() {
     // and the complete control surface inside the safe area.
     for (auto size:{ice::PlanPoint{720,1440},ice::PlanPoint{720,1180},
                    ice::PlanPoint{1600,800},ice::PlanPoint{1066,800},ice::PlanPoint{1720,755}}) {
-        for(float drawer:{96.f,460.f,470.f,558.f}) {
-            auto l=interior::layout(size.x,size.y,drawer);
-            assert(l.wide==(size.x>size.y));
-            assert(l.panelX>=-.001f && l.panelX+720*l.panelScale<=size.x+.001f);
-            assert(l.headerY>drawer);
-            assert(l.roomHeight>0 && l.roomWidth>0 && l.roomY+l.roomHeight<=size.y+.001f);
-            if (l.wide) assert(l.roomWidth<=l.panelX+.001f && l.roomY==0);
-            else assert(l.roomY>=drawer*l.panelScale-.001f);
-            fillsScreen(l.roomWidth,l.roomHeight);
-            auto hidden=interior::layout(size.x,size.y,drawer,true);
-            if(l.wide) assert(hidden.panelWidth==0 && hidden.roomWidth==size.x && hidden.roomHeight==size.y);
-            else assert(l.roomHeight==hidden.roomHeight);
-            fillsScreen(hidden.roomWidth,hidden.roomHeight);
+        fillsScreen(size.x,size.y);
+        for (auto box:{ice::PlanPoint{720,558},ice::PlanPoint{720,470},
+                       ice::PlanPoint{620,276},ice::PlanPoint{620,316}}) {
+            auto a=interior::popup(size.x,size.y,box.x,box.y);
+            assert(a.x>0 && a.y>0 && a.scale>0 && a.side==interior::Side::None);
+            assert(a.x+box.x*a.scale<size.x && a.y+box.y*a.scale<size.y);
         }
+        for(float x:{0.f,.15f,.50f,.85f,1.f}) for(float y:{0.f,.25f,.5f,.75f,1.f}) {
+            const interior::Focus f{x*size.x-140,y*size.y-70,x*size.x+140,y*size.y+70};
+            auto a=interior::popup(size.x,size.y,interior::itemWidth,interior::itemHeight,&f);
+            const float endX=a.x+interior::itemWidth*a.scale,endY=a.y+interior::itemHeight*a.scale;
+            assert(a.x>0 && a.y>0 && endX<size.x && endY<size.y);
+            if (a.side!=interior::Side::None) {
+                assert(endX<=f.left || endY<=f.bottom || a.x>=f.right || a.y>=f.top);
+            }
+            if (size.y>size.x || size.x>=1600) {
+                assert(a.side!=interior::Side::None);
+                if (x==.5f && y==.5f)
+                    assert(a.side==(size.y>size.x?interior::Side::Below:interior::Side::Right));
+            }
+        }
+        const interior::Focus huge{-10,-20,size.x+50,size.y+80};
+        auto a=interior::popup(size.x,size.y,interior::itemWidth,interior::itemHeight,&huge);
+        assert(a.side==interior::Side::None && a.x>0 && a.y>0 && a.scale>=.8f);
     }
     assert(interior::suggestions(ice::Kitchen,-1,false)[0]==ice::Island);
     assert(interior::suggestions(ice::Study,-1,false)[0]==ice::Work);

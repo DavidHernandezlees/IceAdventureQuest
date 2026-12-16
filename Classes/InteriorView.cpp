@@ -1,6 +1,7 @@
 #include "InteriorView.h"
 #include "InteriorWallpaper.h"
 #include "HouseShell.h"
+#include "renderer/ccShaders.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -66,17 +67,47 @@ Color3B frontColor(int kind,int style) {
         return style==1?Color3B(164,255,227):Color3B(231,186,255);
     return finishColor(kind,style);
 }
+// Cocos batches sprite vertices in world space. Pair its projection-only
+// vertex shader with the alpha-mask fragment shader to avoid a second transform.
+GLProgramState *outlineShader() {
+    const char *key="ice.petHome.outline";
+    auto cache=GLProgramCache::getInstance();
+    auto program=cache->getGLProgram(key);
+    if (!program) {
+        program=GLProgram::createWithByteArrays(ccPositionTextureColor_noMVP_vert,ccPositionTextureA8Color_frag);
+        if (!program) return nullptr;
+        cache->addGLProgram(program,key);
+#if CC_ENABLE_CACHE_TEXTURE_DATA
+        Director::getInstance()->getEventDispatcher()->addCustomEventListener(EVENT_RENDERER_RECREATED,
+            [key](EventCustom *) {
+                auto p=GLProgramCache::getInstance()->getGLProgram(key);
+                if (!p) return;
+                p->reset();
+                p->initWithByteArrays(ccPositionTextureColor_noMVP_vert,ccPositionTextureA8Color_frag);
+                p->link();
+                p->updateUniforms();
+            });
+#endif
+    }
+    return GLProgramState::getOrCreateWithGLProgram(program);
+}
 void selection(Node *node,Sprite *sprite,bool valid) {
-    auto box=sprite->getBoundingBox();
-    auto guides=DrawNode::create();
-    node->addChild(guides,3);
-    const auto edge=valid?Color4F(.05f,.29f,.30f,1):Color4F(.78f,.16f,.08f,1);
-    for (int dx:{-1,1}) for (int dy:{-1,1}) {
-        const Vec2 c(dx<0?box.getMinX()-2:box.getMaxX()+2,dy<0?box.getMinY()-2:box.getMaxY()+2);
-        for (auto v:{Vec2(-dx*22,0),Vec2(0,-dy*22)}) {
-            guides->drawSegment(c,c+v,5.f,edge);
-            guides->drawSegment(c,c+v,2.f,Color4F(.94f,1,.92f,1));
-        }
+    // Trace the actual alpha silhouette, including cutouts and mirrored
+    // edges. Reuse the existing atlas and keep the stroke in screen units.
+    auto shader=outlineShader();
+    if (!shader) return;
+    const float radius=4.5f/node->getParent()->getScale();
+    for (int i=0;i<8;++i) {
+        auto rim=Sprite::createWithTexture(sprite->getTexture(),sprite->getTextureRect());
+        rim->setGLProgramState(shader);
+        rim->setBlendFunc(BlendFunc::ALPHA_NON_PREMULTIPLIED);
+        rim->setOpacityModifyRGB(false);
+        rim->setFlippedX(sprite->isFlippedX());
+        rim->setScale(sprite->getScaleX(),sprite->getScaleY());
+        rim->setRotation(sprite->getRotation());
+        rim->setPosition(sprite->getPosition()+Vec2::forAngle(i*.78539816f)*radius);
+        rim->setColor(valid?Color3B(255,248,199):Color3B(255,83,60));
+        node->addChild(rim,1);
     }
 }
 }
@@ -131,7 +162,7 @@ Node *frontPiece(Node *parent,const ice::PlacedItem &p,int id,bool selected,bool
     // Keep rugs on the floor even during a shop preview or drag.
     parent->addChild(node,selected && !rug?10000:depth);
     node->setPosition(point.x,point.y);
-    // Keep pieces from old saves reachable with the drawer's Next control,
+    // Keep pieces from old saves reachable with the popup's Next control,
     // even when their anchors lie behind the cutaway or outside the frame.
     if (!selected && (!point.visible || (p.onWall() && ice::wallSide(p)==ice::South))) return node;
     auto facing=pose(p);
@@ -160,16 +191,13 @@ Node *frontPiece(Node *parent,const ice::PlacedItem &p,int id,bool selected,bool
     sprite->setFlippedX(facing.mirrored);
     sprite->setName("model");
     sprite->setColor(valid?frontColor(p.kind,p.style):Color3B(255,150,137));
-    if (selected) {
-        if (!inFront(p,id)) {
-            const auto box=sprite->getBoundingBox();
-            const float mx=std::min(frontWidth/2,box.size.width/2+10);
-            const float my=std::min(frontHeight/2,box.size.height/2+10);
-            node->setPosition(std::max(mx,std::min(frontWidth-mx,point.x+box.getMidX()))-box.getMidX(),
-                              std::max(my,std::min(frontHeight-my,point.y+box.getMidY()))-box.getMidY());
-            sprite->setOpacity(180);
-        }
-        selection(node,sprite,valid);
+    if (selected && !inFront(p,id)) {
+        const auto box=sprite->getBoundingBox();
+        const float mx=std::min(frontWidth/2,box.size.width/2+10);
+        const float my=std::min(frontHeight/2,box.size.height/2+10);
+        node->setPosition(std::max(mx,std::min(frontWidth-mx,point.x+box.getMidX()))-box.getMidX(),
+                          std::max(my,std::min(frontHeight-my,point.y+box.getMidY()))-box.getMidY());
+        sprite->setOpacity(180);
     }
     if (!p.onWall()) {
         auto f=ice::footprint(p);
@@ -181,6 +209,7 @@ Node *frontPiece(Node *parent,const ice::PlacedItem &p,int id,bool selected,bool
             surface(node,"glow.png",{-unit*.67f,(f.height*.87f)*point.unit-unit*.67f,
                                       unit*1.34f,unit*1.34f},1);
     }
+    if (selected) selection(node,sprite,valid);
     node->addChild(sprite,2);
     return node;
 }
