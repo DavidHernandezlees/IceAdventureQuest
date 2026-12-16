@@ -502,14 +502,17 @@ int main() {
         }
     }
     {
-        // Every visible upgrade in the background can be applied individually
-        // to the original starter layout, using coins earned through play.
+        // The preview stays on the starter Lounge even after the player upgrades it.
         ice::Rewards player;
         const auto initial=player.encode(1);
-        const auto lounge=ice::planBackdrop();
         auto layout=player.room(ice::Lounge);
         assert(player.encode(1)==initial && layout==ice::villageLounge());
-        assert(lounge.wallpaper==ice::gildedSilk && lounge.pieces.size()==layout.pieces.size());
+        assert(ice::planBackdrop()==layout && layout.wallpaper==0);
+        for (const auto &piece:layout.pieces) assert(piece.style==0);
+        auto lounge=layout;
+        lounge.wallpaper=ice::gildedSilk;
+        for (auto &piece:lounge.pieces)
+            if (ice::luxeIndex(piece.kind)>=0) piece.style=ice::luxeStyle;
         const int total=player.roomPrice(lounge,1);
         assert(total==1280 && !player.applyRoom(lounge,1,total,ice::Lounge));
         assert(player.encode(1)==initial);
@@ -531,6 +534,7 @@ int main() {
         assert(layout==lounge && player.roomPrice(lounge,1)==0);
         ice::Rewards reload;
         assert(reload.decode(player.encode(2),revision) && reload.room(ice::Lounge)==lounge);
+        assert(ice::planBackdrop()==ice::villageLounge() && !(ice::planBackdrop()==lounge));
         assert(reload.room(ice::Bedroom)==ice::Rewards().room(ice::Bedroom));
         auto invalid=ice::chalet();
         invalid.pieces[0].style=ice::luxeStyle;

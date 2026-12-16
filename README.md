@@ -51,7 +51,7 @@ Open the map from the pause menu or from the title after clearing level 1. The m
 
 ### Pet Home 1.11.0
 
-Select **Pet home** above Pets on the campaign map. The House Plan centers the selected room on the screen. The color previews show each room’s saved furniture against a blurred grayscale view of the starter Lounge with Luxe furniture and Gold silk wallpaper. The backdrop stays separate from your saved rooms. A gold rim marks the selected room. Swipe horizontally or tap the arrows to center a room. Tap the center or **Enter room** to open it. The lounge opens first. Each padlock shows the level to clear.
+Select **Pet home** above Pets on the campaign map. The House Plan centers the selected room on the screen. The color previews show each room’s saved furniture against a blurred grayscale front view of the starter Lounge in Natural oak. The backdrop stays separate from your saved rooms. A gold rim marks the selected room. Swipe horizontally or tap the arrows to center a room. Tap the center or **Enter room** to open it. The lounge opens first. Each padlock shows the level to clear.
 
 | Room | Opens after | Starter furniture |
 | --- | --- | --- |
@@ -75,7 +75,7 @@ Tap an empty wall or floor to see four suggestions and six wall finishes. **Wall
 
 The **Furniture shop** has 48 pieces. Browse **All furniture** or choose **Recommended** for suggestions based on the room or the last spot you tapped. Pick a finish to see prices, ownership and level requirements. Peach is free. Berry becomes available at map level 5. Previewing a piece costs nothing. **Buy & use** spends coins once for that piece and finish, then unlocks it across the house. Undoing placement keeps the purchase.
 
-To recreate the House Plan backdrop, keep the starter Lounge layout. Choose **Gold silk** in **Wallpaper** and use **Luxe** on the sofa, both reading chairs, wool rug, stone table, lamp, both olive trees, print and fireplace. The eight finishes cost 160 coins each, or 1,280 coins in total. You can earn these coins through play. Applying a finish to a second copy is free.
+To upgrade the starter Lounge with all eight Luxe finishes, keep the original layout. Choose **Gold silk** in **Wallpaper** and use **Luxe** on the sofa, both reading chairs, wool rug, stone table, lamp, both olive trees, print and fireplace. The eight finishes cost 160 coins each, or 1,280 coins in total. You can earn these coins through play. Applying a finish to a second copy is free.
 
 Tap a card to preview a piece or drag it into the room. Move it up the floor to place it farther away, or down to bring it closer. Rugs fit under furniture. Drag artwork onto the back or side walls. A red highlight indicates a blocked position. Drop outside the picture to cancel. Each room holds up to 24 pieces.
 

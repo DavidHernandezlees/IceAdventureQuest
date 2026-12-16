@@ -613,20 +613,13 @@ void InteriorRoom::render() {
         drawPlan();
         return;
     }
-    auto frame=interior::frontFrame(display.size.width,display.size.height);
-    if (overview) {
-        // Put the seating above the carousel, within the existing shell.
-        const float half=display.size.height/(2*frame.scale);
-        const float extra=std::max(0.f,half-1040.f);
-        frame.cy=std::max(interior::shellCenterY-interior::shellHeight*.5f+half,
-                          625.f-.235f*half-.32f*extra);
-    }
+    // Use the same framing as the front-view Lounge preview in both orientations.
+    const auto frame=interior::frontFrame(display.size.width,display.size.height);
     scene=Node::create();
     scene->setScale(frame.scale);
     scene->setPosition(frame.left(display.size.width),frame.bottom(display.size.height));
     if (overview) {
-        static const auto lounge=ice::planBackdrop();
-        drawFront(ice::Lounge,lounge);
+        drawFront(ice::Lounge,ice::planBackdrop());
         scene=interior::planBackground(scene,display.size);
         planImage=scene;
         addChild(scene);

@@ -89,6 +89,6 @@ void setRoomPosition(PlacedItem &item, RoomPoint point, bool leftWall,int roomId
 bool canPlace(const RoomDesign &room, int index,int roomId=0);
 RoomDesign chalet();
 RoomDesign villageLounge();
-RoomDesign planBackdrop();
+const RoomDesign &planBackdrop();
 RoomDesign furnished(int theme,int roomId=0);
 }

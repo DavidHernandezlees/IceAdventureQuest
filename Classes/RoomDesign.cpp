@@ -105,13 +105,9 @@ int nextRoom(int current,int mapLevel) {
     return next<0?first:next;
 }
 RoomDesign villageLounge() {return furnished(roomSpecs[Lounge].theme,Lounge);}
-RoomDesign planBackdrop() {
-    // A decorative snapshot, independent of the wallet and the editable draft.
-    // Keep the starter room, layout, scale and camera. Only change finishes.
-    auto room=villageLounge();
-    room.wallpaper=gildedSilk;
-    for (auto &p:room.pieces)
-        if (luxeIndex(p.kind)>=0) p.style=luxeStyle;
+const RoomDesign &planBackdrop() {
+    // Keep the Natural oak preview independent of the player's editable room.
+    static const auto room=villageLounge();
     return room;
 }
 RoomDesign furnished(int theme,int id) {
