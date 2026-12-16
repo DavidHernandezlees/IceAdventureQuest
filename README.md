@@ -108,7 +108,7 @@ This implementation verifies Play signatures locally and records the purchase to
 1. Extract the ZIP to a short path, for example `C:\src\IceAdventureQuest`. Open the folder containing `settings.gradle` in **Android Studio**. You can edit the same folder in VS Code.
 2. Install a 64-bit **JDK 21** and select it as the Gradle JDK in Android Studio. For the terminal scripts, set `JAVA_HOME` to the JDK folder or put its `bin` directory on PATH.
 3. From a PowerShell terminal in the project folder, run `.\setup-android.cmd`. It locates or installs the Android SDK command-line tools and requests the components below. Accept the SDK licenses when prompted. The first setup and dependency download need an internet connection.
-4. Connect one unlocked Android phone with USB debugging enabled and authorize the computer. Run `.\run-android.cmd` in the terminal. It selects the device ABI, builds the resource preview, installs the APK, copies its OBB and starts the game. If several devices are connected, set `ANDROID_SERIAL` first.
+4. Connect one unlocked Android phone with USB debugging enabled and authorize the computer. Run `.\run-android.cmd` in the terminal. It selects the device ABI, builds the standard debug APK (`com.iceadventurequest.frosttrail`) and checks the OBB name, size and SHA-256 against the APK. It then installs the APK, copies the matching OBB and starts the game. Any existing `.resources` preview stays separate. If several devices are connected, set `ANDROID_SERIAL` first.
 
 | Component | Version used |
 | --- | --- |
