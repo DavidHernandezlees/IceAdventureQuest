@@ -312,20 +312,27 @@ int main() {
         assert(std::abs(far.unit-.143f*interior::frontHeight)<.001f);
         assert(!interior::frontProject({0,-d/2,0},id).visible);
     }
-    // Fit the whole front image on short, tall and tablet screens, including
-    // the space left when the furniture drawer is open.
-    for(float w:{720.f,1024.f,1440.f}) for(float h:{570.f,724.f,1088.f,1248.f,1408.f}) {
-        auto view=interior::frontFrame(w,h);
-        const float left=view.left(w),bottom=view.bottom(h);
-        assert(left>=-.001f && bottom>=-.001f);
-        assert(std::min(left,bottom)<.001f);
-        assert(std::abs(2*left+interior::frontWidth*view.scale-w)<.001f);
-        assert(std::abs(2*bottom+interior::frontHeight*view.scale-h)<.001f);
-        if(w==720 && h>=724) {
-            assert(left==0 && view.scale==720.f/1536);
-            assert(bottom==(h-600)/2);
+    // The camera gate retains its width and physical scale. Check that
+    // the new backdrop extends all the way to each viewport edge.
+    auto fillsScreen=[](float width,float height) {
+        auto view=interior::frontFrame(width,height);
+        float x=view.left(width)+(interior::frontWidth-interior::shellWidth)*.5f*view.scale;
+        float y=view.bottom(height)+(interior::shellCenterY-interior::shellHeight*.5f)*view.scale;
+        assert(x<=.001f && y<=.001f);
+        assert(x+interior::shellWidth*view.scale>=width-.001f);
+        assert(y+interior::shellHeight*view.scale>=height-.001f);
+        if(width/height<=2.4f && height/width<=2.6f) {
+            assert(view.left(width)>=-.001f && view.bottom(height)>=-.001f);
+            assert(view.bottom(height)+interior::frontHeight*view.scale<=height+.001f);
+            assert(std::abs(view.scale-std::min(width/1536,height/1280))<.00001f);
         }
-    }
+    };
+    for(float w:{720.f,1024.f,1440.f,2048.f}) for(float h:{570.f,724.f,1088.f,1248.f,1408.f,1920.f})
+        fillsScreen(w,h);
+    assert(interior::swipeStep(-102,6,430)==1);
+    assert(interior::swipeStep(92,14,430)==-1);
+    assert(interior::swipeStep(15,2,430)==0);
+    assert(interior::swipeStep(90,113,430)==0);
     // Picking a projected anchor must preserve its saved position and depth.
     for(int id=0;id<ice::houseRoomCount;++id) {
         for (auto item:ice::furnished(0,id).pieces) {
@@ -363,8 +370,11 @@ int main() {
             assert(l.roomHeight>0 && l.roomWidth>0 && l.roomY+l.roomHeight<=size.y+.001f);
             if (l.wide) assert(l.roomWidth<=l.panelX+.001f && l.roomY==0);
             else assert(l.roomY>=drawer*l.panelScale-.001f);
-            auto fit=interior::frontFrame(l.roomWidth,l.roomHeight);
-            assert(fit.left(l.roomWidth)>=-.001f && fit.bottom(l.roomHeight)>=-.001f);
+            fillsScreen(l.roomWidth,l.roomHeight);
+            auto hidden=interior::layout(size.x,size.y,drawer,true);
+            if(l.wide) assert(hidden.panelWidth==0 && hidden.roomWidth==size.x && hidden.roomHeight==size.y);
+            else assert(l.roomHeight==hidden.roomHeight);
+            fillsScreen(hidden.roomWidth,hidden.roomHeight);
         }
     }
     assert(interior::suggestions(ice::Kitchen,-1,false)[0]==ice::Island);

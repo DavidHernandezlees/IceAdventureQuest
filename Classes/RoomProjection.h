@@ -60,8 +60,17 @@ inline FrontPoint frontProject(ice::RoomPoint point,int id) {
     return {frontWidth/2+point.x*unit,horizon+(point.z-eyeHeight)*unit,
             unit,distance>=setback+.91f};
 }
+// Keep the original camera gate and every piece at one uniform scale. The
+// larger room render supplies floor, ceiling and walls beyond that gate.
+constexpr float shellWidth=3072, shellHeight=4096, shellCenterY=358.4f;
 inline Frame frontFrame(float width,float height) {
-    return fitFrame(width,height,frontWidth,frontHeight);
+    auto frame=fitFrame(width,height,frontWidth,frontHeight);
+    // Only extreme split screens can be wider/taller than the panorama.
+    frame.scale=std::max(frame.scale,std::max(width/shellWidth,height/shellHeight));
+    const float half=height/(2*frame.scale);
+    frame.cy=std::max(shellCenterY-shellHeight/2+half,
+                      std::min(shellCenterY+shellHeight/2-half,frontHeight*.6f-.2f*half));
+    return frame;
 }
 
 // Invert the perspective at the furniture's feet. The back edge is also

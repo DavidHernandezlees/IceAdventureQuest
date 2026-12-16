@@ -43,7 +43,7 @@ Open the map from the pause menu or from the title after clearing level 1. The m
 
 | Button | What you can do |
 | --- | --- |
-| Pet home | Tap the Lounge on the furnished floor plan to enter. Locked rooms show the level to clear. |
+| Pet home | Swipe through the circular room previews and tap the center to enter. Locked rooms show the level to clear. |
 | Daily bonus | Starting at level 5, claim once per local calendar day. The seven days give 100 coins, a hammer, a stripe, 300 coins, a bomb, a rainbow and 500 coins. Missing a day restarts the sequence. |
 | Watch Video | On Android, finish a rewarded ad to receive 100 coins. The next reward becomes available one hour later. |
 | Shop | Buy food, soap and board boosters with earned coins under **Supplies**. The two one-time Play bundles include gold plus hammers, stripes and bombs. The coin counter’s **+** opens the six coin packs. |
@@ -51,7 +51,7 @@ Open the map from the pause menu or from the title after clearing level 1. The m
 
 ### Pet Home 1.11.0
 
-Select **Pet home** above Pets on the campaign map. The selected penguin wears its equipped hat. The home uses natural oak, plaster, travertine, soft textiles and sage cabinetry. The furnished house plan is the room selector. Each room opens directly in a fixed front view. The full width stays visible with space above and below on phones. Furniture and room styles use the same camera.
+Select **Pet home** above Pets on the campaign map. The circular house plan shows the furniture saved in each room. Swipe horizontally or tap the arrows to center a room. Tap the center or **Enter room** to open it. The lounge opens first. Each padlock shows the level to clear.
 
 | Room | Opens after | Starter furniture |
 | --- | --- | --- |
@@ -65,7 +65,9 @@ Select **Pet home** above Pets on the campaign map. The selected penguin wears i
 
 Complete the listed level to open its room. Existing campaign wins count. No purchase is required. The house uses the next playable campaign level already stored by the game. Replays and losses cannot advance it. The separate Pets button still has its own level requirement.
 
-On the **House plan**, tap an open room to enter. **Next room** skips locked rooms. On Android, turn the phone to move the controls from below the room to the right side. The room and furniture stay upright at a fixed 100% front view. Turning the phone keeps the selected item and any preview. It cancels an unfinished drag. Leaving Pet Home restores portrait mode.
+The room opens in a fixed front view. The floor, ceiling and side walls extend to fill the display around your furniture. The penguin stays in Pets.
+
+On Android, turn the phone to move the controls from below the room to the right side. Tap the chevron on the edge of the landscape panel to hide it, then tap it again to restore it. Your selected piece, wallpaper preview and shop page stay in place. Rotation cancels an unfinished drag. Leaving Pet Home restores portrait mode.
 
 Tap a wall, an empty floor area or a piece of furniture to see four suggestions and five wall finishes. Tap **Edit** beside the item's name to move, turn, flip, resize, copy or put away that piece. The percentage in the editor changes only the selected piece. **Wallpaper** lets you preview four free patterns or return to the original wall. **Apply finish** saves the choice in that room without moving the furniture.
 

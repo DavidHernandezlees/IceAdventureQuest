@@ -1,6 +1,6 @@
 """Bake the seven empty rooms with a level camera and shifted lens.
 Run with Blender 4.3+ from the project root, passing -- build-house/front [optional room IDs].
-All movable pieces, the pet and their shadows are placed by the game.
+All movable pieces and their shadows are placed by the game.
 """
 import bpy
 import json
@@ -99,11 +99,16 @@ def render(room):
     W,Y=width/2,depth/2
     H=3.16
     # These are also the constants in FrontProjection in RoomProjection.h.
-    scene.render.resolution_x,scene.render.resolution_y=1536,1280
+    # Extend the physical room around the original 1536 x 1280 camera gate.
+    # The game maps this square texture to 3072 x 4096.
+    scene.render.resolution_x,scene.render.resolution_y=2048,2048
+    scene.render.pixel_aspect_x=3
+    scene.render.pixel_aspect_y=4
     scene.render.resolution_percentage=100
     camera=bpy.data.cameras.new("Front")
-    camera.lens=camera.sensor_width*.143*(depth+.50)/1.20
-    camera.shift_y=-.235/1.20
+    camera.sensor_fit='HORIZONTAL'
+    camera.lens=camera.sensor_width*.143*(depth+.50)*1280/3072
+    camera.shift_y=(358.4-.735*1280)/3072
     eye=bpy.data.objects.new("Front",camera)
     scene.collection.objects.link(eye)
     eye.location=(0,-Y-.5,2.25)
@@ -112,9 +117,13 @@ def render(room):
     scene.world=bpy.data.worlds.new("Overcast sky")
     scene.world.color=(.76,.83,.94)
     scene.render.engine="CYCLES"
-    scene.cycles.samples=22
-    scene.cycles.max_bounces=4
-    scene.cycles.use_denoising=False
+    scene.cycles.samples=12
+    scene.cycles.use_adaptive_sampling=True
+    scene.cycles.adaptive_min_samples=4
+    scene.cycles.adaptive_threshold=.05
+    scene.cycles.max_bounces=3
+    scene.cycles.use_denoising=True
+    scene.cycles.denoiser="OPENIMAGEDENOISE"
     scene.cycles.sample_clamp_indirect=2.5
     scene.view_settings.look="AgX - Medium High Contrast"
     plaster=material(["f2e5ce","f4ebdf","e8e2d1","c4c5ac","ded1b7","f5efe7","eadfcb"][idx],(10,10,10))
@@ -147,6 +156,14 @@ def render(room):
             if abs(j)<Y: box(0,j,.0001,width,.006,.0002,grout,0)
             if abs(j)<W: box(j,0,.0001,.006,depth,.0002,grout,0)
     box(0,0,H+.05,width,depth,.1,cream)
+    for side in (-1,1):
+        box(side*(W-.52),0,H-.014,.028,depth,.028,timber)
+        box(side*(W-.56),0,H-.012,.021,depth,.026,led)
+    for dy in (.75,.79):
+        box(0,-Y+dy,H-.012,width-1.08,.014,.024,timber)
+    for x in (-.57,.57):
+        lathe(x,-Y+1.03,H-.03,[(0,0),(.057,0),(.065,.02),(0,.025)],gold)
+        lathe(x,-Y+1.03,H-.033,[(0,0),(.044,0),(.044,.01),(0,.01)],pearl)
     box(0,Y+.06,H/2,width,.12,H,plaster)
     box(0,Y-.03,.063,width,.06,.126,timber)
     for sign in (-1,1):
@@ -243,7 +260,7 @@ def render(room):
     light(-.6,-Y+.21,2.5,(0,Y,1.1),298,width*.58,(1,.92,.85),1.86)
     light(0,1.32,3.065,(0,1.5,.05),118,width*.56,(1,.836,.635),1.33)
     scene.render.image_settings.file_format='WEBP'
-    scene.render.image_settings.quality=90
+    scene.render.image_settings.quality=94
     scene.render.image_settings.color_mode='RGB'
     scene.render.filepath=str(output/("room%d.webp"%idx))
     bpy.ops.render.render(write_still=True)

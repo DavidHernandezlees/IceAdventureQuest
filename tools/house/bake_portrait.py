@@ -57,7 +57,7 @@ def finish(code, kind="cloth"):
     if kind in ("wood","stone","cloth"):
         coord=ns.new("ShaderNodeTexCoord")
         n=ns.new("ShaderNodeTexNoise")
-        n.inputs["Scale"].default_value={"wood":7,"stone":3.6,"cloth":92}[kind]
+        n.inputs["Scale"].default_value={"wood":5,"stone":3.6,"cloth":116}[kind]
         n.inputs["Detail"].default_value=4
         mapping=ns.new("ShaderNodeVectorMath")
         mapping.operation='MULTIPLY'
@@ -68,12 +68,12 @@ def finish(code, kind="cloth"):
         stops=ramp.color_ramp.elements
         stops[0].position=.32 if kind!="stone" else .4
         stops[1].position=.69 if kind!="stone" else .45
-        stops[0].color=tuple(v*.61 for v in tint[:3])+(1,)
-        stops[1].color=tuple(v*1.18 for v in tint[:3])+(1,)
+        stops[0].color=tuple(v*(.85 if kind=="cloth" else .68) for v in tint[:3])+(1,)
+        stops[1].color=tuple(v*(1.10 if kind=="cloth" else 1.18) for v in tint[:3])+(1,)
         link(n.outputs[0],ramp.inputs[0])
         link(ramp.outputs[0],shader.inputs["Base Color"])
         bump=ns.new("ShaderNodeBump")
-        bump.inputs["Strength"].default_value=.36
+        bump.inputs["Strength"].default_value=.16
         bump.inputs["Distance"].default_value=.009 if kind=="cloth" else .002
         link(n.outputs[0],bump.inputs['Height'])
         link(bump.outputs[0],shader.inputs['Normal'])
@@ -107,12 +107,13 @@ def obj(o,mat,angle=0):
     return o
 
 def box(x,y,z,w,d,h,mat,b=.012,rot=0):
-    bpy.ops.mesh.primitive_cube_add(size=1, location=(x,y,z))
-    o=obj(bpy.context.object,mat,rot)
-    for v in o.data.vertices:
-        v.co.x*=w
-        v.co.y*=d
-        v.co.z*=h
+    mesh=bpy.data.meshes.new("Joinery")
+    mesh.from_pydata([(i*w/2,j*d/2,k*h/2) for k in (-1,1)
+                      for i,j in [(-1,-1),(1,-1),(1,1),(-1,1)]],[],
+                     [(0,3,2,1),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)])
+    o=obj(bpy.data.objects.new("Joinery",mesh),mat,rot)
+    scene.collection.objects.link(o)
+    o.location=(x,y,z)
     if b:
         mod=o.modifiers.new("Soft edges",'BEVEL')
         mod.width=min(b,.495*min(w,d,h))
@@ -205,6 +206,63 @@ def tableware(x,y,z):
     box(x-.04,y,z+.044,.094,.215,.048,sage,.016,-.22)
     box(x-.04,y,z+.075,.122,.024,.013,brass,.004,-.22)
 
+def cushion(x,y,z,w,h,fabric,angle=0):
+    # A pinched seam around a bulging upholstered face.
+    verts,faces=[],[]
+    rows,cols=24,64
+    def signed(a,e):
+        return math.copysign(abs(a)**e,a)
+    for j in range(rows+1):
+        phi=(j/rows-.5)*pi
+        r=cos(phi)**.50
+        for i in range(cols):
+            a=2*pi*i/cols
+            u=w*.5*r*signed(cos(a),.46)
+            v=h*.5*r*signed(sin(a),.46)
+            depth=.123*signed(sin(phi),.77)
+            verts.append((u*cos(angle)-v*sin(angle),depth+.28*v,u*sin(angle)+v*cos(angle)))
+            if j<rows:
+                a0=j*cols+i
+                b0=j*cols+(i+1)%cols
+                faces.append((a0,b0,b0+cols,a0+cols))
+    mesh=bpy.data.meshes.new("Cushion")
+    mesh.from_pydata(verts,[],faces)
+    o=obj(bpy.data.objects.new("Cushion",mesh),fabric)
+    scene.collection.objects.link(o)
+    o.location=(x,y,z)
+    for face in mesh.polygons: face.use_smooth=True
+    band=verts[rows//2*cols:(rows//2+1)*cols]
+    line([(x+u,y+d,z+v) for u,d,v in band+band[:1]],.007,fabric)
+
+def runner():
+    # Continuous folds over the foot and both sides of the bed.
+    verts,faces=[],[]
+    rows,cols=40,156
+    for j in range(rows+1):
+        t=j/rows
+        for i in range(cols+1):
+            u=(i/cols-.5)*2.50
+            a=max(0,abs(u)-.926)
+            x=math.copysign(min(abs(u),.926)+.09*sin(min(pi/2,a/.09)),u)
+            drop=.09*(1-cos(min(pi/2,a/.09)))+max(0,a-.09*pi/2)
+            y=-1.05+.73*t+.013*cos(9*u)
+            z=.837-drop+.013*sin(24*u+2*t)+.009*cos(39*u-1.7*t)+.018*cos(pi*t)
+            verts.append((x,y,z))
+            if i<cols and j<rows:
+                q=j*(cols+1)+i
+                faces.append((q,q+1,q+cols+2,q+cols+1))
+    mesh=bpy.data.meshes.new("Throw")
+    mesh.from_pydata(verts,[],faces)
+    o=obj(bpy.data.objects.new("Throw",mesh),sage)
+    scene.collection.objects.link(o)
+    mesh.materials.append(linen)
+    for f in mesh.polygons:
+        f.use_smooth=True
+        if f.index//cols in (2,4,5,34,35,37): f.material_index=1
+    o.modifiers.new("Folded edge","SOLIDIFY").thickness=.025
+    for x,y,z in verts[:cols+1:2]:
+        line([(x,y,z),(x,y-.041,z-.025),(x+.007,y-.052,z-.095+.013*sin(21*x))],.005,linen)
+
 def make(k):
     if k in (0,1):
         w=2.55 if k==0 else 1.09
@@ -218,15 +276,15 @@ def make(k):
         for i in range(n):
             x=u*(i-(n-1)*.5)
             pillow(x,-.117,.43,u-.007,.78,fabric)
-            pillow(x,.236,.751,u-.01,.33,fabric,h=.29)
+            cushion(x,.188,.76,u-.012,.485,fabric)
         if k==0:
-            pillow(-.827,-.016,.697,.435,.429,sage,-.31)
-            pillow(-.535,.016,.756,.37,.32,sand,.195)
-            pillow(.825,-.04,.711,.42,.42,clay,.38)
+            cushion(-.827,-.016,.735,.413,.40,sage,.18)
+            cushion(-.54,-.086,.703,.37,.32,sand,-.12)
+            cushion(.825,-.04,.74,.418,.418,clay,-.21)
             for i in range(18):
                 x=.212+i*.024
                 box(x,-.228,.633+.011*sin(i*2),.045,.56,.045,sand,.018,.07)
-        else:pillow(.03,-.005,.732,.48,.324,linen,.16)
+        else:cushion(.03,-.005,.732,.48,.33,linen,.16)
     elif k==2:
         box(0,0,.019,2.64,1.83,.03,sand,0)
         box(0,0,.036,2.59,1.775,.012,linen,0)
@@ -258,22 +316,20 @@ def make(k):
         if k==7:candle(-.215,-.115,.588)
     elif k==5:foliage(0,0,0,1.08)
     elif k==6:
-        box(0,0,.224,2.01,2.17,.447,walnut,.08)
-        box(0,.983,.63,2.03,.2,1.237,sand,.077)
+        box(0,0,.125,1.83,2.03,.22,walnut,.048)
+        box(0,0,.279,2.028,2.174,.23,teak,.054)
+        box(0,0,.353,2.034,2.18,.021,brass,.007)
+        box(0,.983,.69,2.032,.195,1.36,walnut,.072)
+        for j in range(7):
+            box((j-3)*.284,.889,.877,.282,.141,.928,sand,.063)
         box(0,-.049,.508,1.976,2.029,.305,white,.13)
         box(0,-.329,.68,2.008,1.47,.244,linen,.11)
         box(0,.308,.78,2,.245,.139,white,.07)
         for i in (-1,1):
-            pillow(.46*i,.60,.75,.90,.57,white,.04*i)
-            pillow(.43*i,.44,.85,.72,.42,sand,-.06*i)
-        pillow(-.06,.27,.968,.58,.32,forest,-.061)
-        # Draped wool runner with irregular folds and edge stitching.
-        for j in range(50):
-            x=(j-24.5)*.0406
-            y=-.583+.016*sin(j*.23)
-            z=.82+.014*cos(j*.618)+.009*sin(j*.9)
-            box(x,y,z,.063,.57,.054,sage,.024)
-            for i in (-1,1):box(x,y+i*.24,z+.028,.047,.012,.004,linen,0)
+            cushion(.466*i,.669,.961,.905,.538,white,.036*i)
+            cushion(.395*i,.405,.928,.736,.412,sand,-.047*i)
+        cushion(0,.178,.913,.63,.297,forest)
+        runner()
     elif k in (8,20):
         w,d=(1.72,.64) if k==8 else (1.60,.42)
         box(0,0,.73,w,d,1.46,walnut)
@@ -508,7 +564,16 @@ def build_house(placements, destination):
     bpy.ops.wm.save_as_mainfile(filepath=str(Path(destination).resolve()), compress=True)
 
 import sys
-if "--house" in sys.argv:
+if "--catalog" in sys.argv:
+    # Source collections for an isolated front-camera bake without the apartment.
+    for k in range(24,48):
+        root=bpy.data.objects["Furniture %d"%k]
+        root.location=(0,0,0)
+        coll=bpy.data.collections.new("Front %d"%k)
+        for part in [root]+list(root.children):
+            scene.collection.objects.unlink(part)
+            coll.objects.link(part)
+elif "--house" in sys.argv:
     i = sys.argv.index("--house")
     build_house(sys.argv[i+1],sys.argv[i+2])
 else:

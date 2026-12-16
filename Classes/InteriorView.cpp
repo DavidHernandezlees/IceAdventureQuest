@@ -81,21 +81,38 @@ void selection(Node *node,Sprite *sprite,bool valid) {
 }
 }
 
+void releaseFurniturePages(bool all) {
+    // A page can be shared by many pieces. Keep live orientations cached
+    // and trim unused pages once the previous frame's sprites are released.
+    auto cache=Director::getInstance()->getTextureCache();
+    for(int set=0;set<2;++set) {
+        int pages=0;
+        for(int k=set?int(ice::Cloud):0;k<=(set?int(ice::Hearth):ice::Cloud-1);++k)
+            for(const auto &tile:frontTiles[k]) pages=std::max(pages,tile.page+1);
+        for(int i=0;i<pages;++i) {
+            const std::string path=std::string("interior/front/")+(set?"home":"toys")+std::to_string(i)+".webp";
+            auto texture=cache->getTextureForKey(path);
+            if (texture && (all || texture->getReferenceCount()==1)) cache->removeTextureForKey(path);
+        }
+    }
+}
 int backdropId(int id) {
     // Playhouse Studio also supports rooms without a dedicated backdrop.
     return id>ice::Dining?int(ice::Lounge):id;
 }
-void frontRoom(Node *parent,int id,int theme,int wallpaper) {
+void frontRoom(Node *parent,int id,int theme,int wallpaper,const cocos2d::Rect &visible) {
     const auto path="interior/front/room"+std::to_string(backdropId(id))+".webp";
     auto shell=Sprite::create(path);
     if (!shell) return;
-    shell->setPosition(frontWidth/2,frontHeight/2);
+    shell->setScaleX(shellWidth/shell->getContentSize().width);
+    shell->setScaleY(shellHeight/shell->getContentSize().height);
+    shell->setPosition(frontWidth/2,shellCenterY);
     if (ice::roomSpecs[id].theme!=theme) {
         const Color3B finishes[]={{255,241,219},{255,253,244},{182,151,132},{240,241,237},{220,237,216}};
         shell->setColor(finishes[theme]);
     }
     parent->addChild(shell,-1);
-    paper::install(parent,backdropId(id),wallpaper);
+    paper::install(parent,backdropId(id),wallpaper,visible);
 }
 void wallpaperSample(Node *parent,int pattern,Rect box) {
     auto drawing=DrawNode::create();
@@ -181,10 +198,17 @@ void thumbnail(Node *parent,int kind,int style,Rect box) {
     if(kind<0 || kind>=ice::decorSlots) return;
     float pixels;Vec2 offset;
     const int id=frontModel(kind);
-    auto sprite=id>=0 && id<=ice::Hearth?frontSprite(id,frontTiles[id][0]):model(kind,style,offset,pixels);
+    auto sprite=id>=0 && id<=ice::Hearth?
+        Sprite::create("interior/front/catalog.webp",Rect((id%8)*192,(id/8)*160,192,160)):
+        model(kind,style,offset,pixels);
     if (!sprite) return;
     sprite->setColor(frontColor(kind,style));
     auto size=sprite->getContentSize();
+    if(id>=0 && id<=ice::Hearth) {
+        const auto &tile=frontTiles[id][0];
+        const float factor=std::min(184.f/tile.width,152.f/tile.height);
+        size=Size(tile.width*factor,tile.height*factor);
+    }
     sprite->setScale(std::min(box.size.width/size.width,box.size.height/size.height));
     sprite->setPosition(box.getMidX(),box.getMidY());
     parent->addChild(sprite);

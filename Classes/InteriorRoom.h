@@ -1,7 +1,6 @@
 #pragma once
 #include "RoomProjection.h"
 #include "InteriorLayout.h"
-#include "base/CCRefPtr.h"
 #include "platform/CCGLView.h"
 #include "ui/UILayout.h"
 #include <functional>
@@ -32,11 +31,16 @@ private:
     bool previewing() const {return page==Paper || page==Rooms;}
     cocos2d::Vec2 controlPoint(cocos2d::Vec2 point) const;
     const ice::RoomDesign &saved() const;
-    void showResident();
     void togglePlan();
     void showCatalog();
     bool expanded() const {return drawer || page!=Catalog;}
     void drawPlan();
+    void movePlan(float offset);
+    void stepPlan(int step);
+    void enterPlan(bool openShop);
+    void header(int room,int position);
+    void panelHandle(bool folded);
+    bool folded() const {return !overview && layout.wide && collapsed;}
     void drawFront();
     void releaseFrontRoom();
     cocos2d::Vec2 scenePoint(cocos2d::Vec2 point) const;
@@ -73,7 +77,11 @@ private:
     ice::RoomDesign draft;
     std::array<std::vector<ice::RoomDesign>,ice::houseRoomCount> histories;
     int roomId=0, touchedRoom=-1;
-    bool overview=true, drawer=false;
+    bool overview=true, drawer=false, collapsed=false;
+    int focusRoom=0;
+    bool swiping=false;
+    float spacing=0, radius=0, rowY=0;
+    std::array<cocos2d::Node *,5> circles{};
     float floorY=0,top=0;
     cocos2d::Rect viewportRect,display,safe;
     cocos2d::Size previousSize;
@@ -82,7 +90,6 @@ private:
     ice::PlacedItem originalPiece{ice::Chair,360,112};
     std::string notice;
     cocos2d::Node *scene=nullptr;
-    cocos2d::RefPtr<cocos2d::Node> resident;
     std::vector<cocos2d::Node *> pieces;
     std::vector<Target> targets;
     int frontBackground=-1;

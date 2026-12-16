@@ -151,6 +151,8 @@
   "roomPlan": "房屋平面图",
   "roomNextRoom": "下一间",
   "roomShop": "家具商店",
+  "roomSwipe": "左右滑动选择房间",
+  "roomEnter": "进入房间",
   "roomSelectHint": "选择已解锁的房间",
   "roomTapHint": "轻点房间任意位置查看搭配",
   "roomWallpaper": "壁纸",

@@ -35,12 +35,14 @@ The scene packs its floor textures and uses linked collections for repeated furn
 
 ## Front camera artwork
 
-The seven original rooms have separate empty backgrounds. The game projects the saved furniture and live penguin over each background, sorted by distance from the camera. Room finishes tint the background. The models have four front-camera renders per item, one per quarter turn. Custom artwork without these renders falls back to the imported top image. Rooms added in the desktop editor use the lounge background. The furniture shop, placement editor and style preview all use a fixed front camera that fits the complete 1536 x 1280 image in the available area. Android places the controls below the room in portrait and beside it in landscape. If you change the walls, windows or lighting in the room backgrounds, update the masks in `Classes/InteriorWallpaper.h` to match the new fixtures.
+The front camera uses one empty room render per room. Each 2048 x 2048 texture covers a 3072 x 4096 area of the camera projection. The original 1536 x 1280 frame stays centered horizontally. The extra floor, ceiling and side walls fill the remaining display as the phone rotates or the player hides the landscape panel. Keep the camera in `bake_walls.py`, the projection in `Classes/RoomProjection.h` and the wallpaper masks in `Classes/InteriorWallpaper.h` aligned.
 
-After exporting the editable scene above, run these commands from the project root with Blender 4.3 and Node.js with `@napi-rs/canvas` installed. The intermediate files stay outside the shipped resources.
+Blender renders all 48 pieces from four directions. The original pieces use 180 pixels per metre and the modern collection uses 240. The packer groups the renders by direction, limits each texture to 2048 pixels per side and prepares a smaller catalog for the shop. The app releases unused furniture pages after a room change. Custom items without front renders use the imported top artwork. Additional rooms use the lounge background.
+
+To regenerate the shipped views directly from the model sources, run these commands with Blender 4.3 and Node.js with `@napi-rs/canvas` installed. Keep intermediate files outside the game resources.
 
 ```sh
-blender -b build-house/PetHome.blend --python-exit-code 1 -P tools/house/bake_front.py -- build-house/front
+blender -b --factory-startup --python-exit-code 1 -P tools/house/bake_front.py -- build-house/front --catalog
 blender -b --factory-startup --python-exit-code 1 -P tools/house/bake_walls.py -- build-house/front
 node tools/house/pack_front.cjs build-house/front
 ```
@@ -91,4 +93,4 @@ Save the entry, review the changes to `content/house.json` and any new images in
 
 On Windows, build the playhouse preview with `gradlew.bat -PhousePreview :app:assembleDebug`. For an in-place update, Android requires the same signing key as the installed APK.
 
-To try a new entry on Android, open **Pet home → House plan** and tap the new room. Select **Furniture → All furniture** to find a new piece, place it, turn it using **Rotate**, check its placement on the plan, and reopen the room to verify its save.
+To try a new entry on Android, open **Pet home**, swipe to the new room and tap its center. Select **Furniture shop** and **All furniture** to find a new piece, place it, turn it using **Rotate**, check its placement on the plan, and reopen the room to verify its save.

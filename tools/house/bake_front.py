@@ -1,5 +1,5 @@
 """Bake four view-dependent faces per model for the front camera.
-blender -b PetHome.blend -P tools/house/bake_front.py -- build-house/front
+blender -b --factory-startup -P tools/house/bake_front.py -- build-house/front --catalog
 Run pack_front.cjs on the same directory after rendering.
 """
 import bpy
@@ -15,6 +15,9 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(root / "tools"))
 import render_interior as toys
 
+if "--catalog" in sys.argv:
+    sys.path.insert(0, str(root / "tools/house"))
+    import bake_portrait
 scene = bpy.context.scene
 models = [bpy.data.objects["Furniture %d" % n].users_collection[0] for n in range(24,48)]
 for item in list(scene.objects):
@@ -22,7 +25,7 @@ for item in list(scene.objects):
         item.hide_render = True
 scene.render.image_settings.file_format = 'PNG'
 scene.render.image_settings.color_mode = 'RGBA'
-scene.cycles.samples = 14
+scene.cycles.samples = 24
 scene.render.film_transparent = True
 scene.render.resolution_percentage = 100
 scene.camera.data.type = 'ORTHO'
@@ -45,6 +48,11 @@ def plate(collection,x,y,z,w,d,h,mat):
     collection.objects.link(o)
     o.location=(x,y,z)
     mesh.materials.append(mat)
+    if min(w,d,h)>.01:
+        mod=o.modifiers.new("Edge highlight","BEVEL")
+        mod.width=.004
+        mod.segments=3
+        mod.harden_normals=True
     return o
 
 # Cabinet doors, pulls and decorative surfaces below the overhead cut plane.
@@ -58,7 +66,11 @@ for k,width,depth,h,count in [(7,.62,.48,.57,2),(8,1.72,.64,1.5,4),(9,1.84,.49,.
         x=(i-(count-1)/2)*width/count
         if k==12 and i in (1,2):
             continue
-        plate(coll,x,y-.01,h/2+.03,width/count-.014,.027,h-.09,finish)
+        plate(coll,x,y-.01,h/2+.03,width/count-.018,.027,h-.09,finish)
+        if k in (7,8,9,11,16):
+            for sign in (-1,1):
+                plate(coll,x+sign*(width/count/2-.029),y-.026,h/2+.03,.028,.012,h-.096,finish)
+                plate(coll,x,y-.026,h/2+.03+sign*(h/2-.064),width/count-.038,.012,.027,finish)
         plate(coll,x,y-.039,h*.82,.15,.026,.018,brass)
     if k==12:
         plate(coll,0,y-.02,.49,1.12,.034,.73,black)
@@ -89,6 +101,15 @@ for i,m in enumerate([oak,sage,green]):
                 for x in [.73-j*.0146 for j in range(101)]],-.092-i*.005,m)
 
 def bake(collections,tag,cell):
+    scene.cycles.use_denoising=True
+    scene.cycles.denoiser="OPENIMAGEDENOISE"
+    scene.cycles.use_adaptive_sampling=True
+    scene.cycles.adaptive_threshold=.045
+    scene.cycles.adaptive_min_samples=4
+    scene.cycles.max_bounces=3
+    scene.cycles.sample_clamp_indirect=2.5
+    scene.render.threads_mode="AUTO"
+    scene.render.image_settings.compression=8
     scene.render.resolution_x=cell*4
     scene.render.resolution_y=cell*6
     instances=[]
@@ -105,6 +126,7 @@ def bake(collections,tag,cell):
         inst.location=Vector(((i%4-1.5)*3.6,0,0))+up*((2.5-i//4)*3.6-.76)
         instances.append(inst)
     for turn in range(4):
+        if "--resume" in sys.argv and (target/(tag+str(turn)+".png")).is_file(): continue
         for i,obj in enumerate(instances):
             # Side-facing pieces turn in towards the central sightline.
             rug=1 if tag=="toys" else 2
@@ -116,11 +138,11 @@ def bake(collections,tag,cell):
         bpy.data.objects.remove(inst,do_unlink=True)
 
 if "--toys" not in sys.argv:
-    bake(models,"home",432)
+    bake(models,"home",864)
 if "--home" not in sys.argv:
     # Drop the complex apartment before constructing the original accessories.
     scene=toys.reset()
-    scene.cycles.samples=14
+    scene.cycles.samples=20
     scene.view_settings.view_transform="AgX"
     scene.view_settings.look="AgX - Medium High Contrast"
     toys.camera(False,toys.EYE,6*3.6,(0,0,0))
@@ -135,4 +157,4 @@ if "--home" not in sys.argv:
             coll.objects.link(part)
             scene.collection.objects.unlink(part)
         original.append(coll)
-    bake(original,"toys",252)
+    bake(original,"toys",648)

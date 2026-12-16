@@ -57,7 +57,7 @@ inline void pattern(DrawNode *d,int style,float w,float h) {
     }
 }
 
-inline void install(Node *parent,int id,int style) {
+inline void install(Node *parent,int id,int style,const cocos2d::Rect &visible) {
     if (style<=0 || style>=ice::wallpaperCount) return;
     const auto &r=ice::roomSpecs[id];
     const float left=360-r.width*42.9f,right=720-left;
@@ -67,14 +67,29 @@ inline void install(Node *parent,int id,int style) {
     wall->drawSolidRect({left+trim,260},{right-trim,509},Color4F::WHITE);
     // Continue the finish onto the visible return walls. Leave window
     // casings, curtains and the doorway in the bathroom untouched.
+    float minX=0, minY=0, maxX=720, maxY=600;
     for(int sign:{-1,1}) {
-        if(id==ice::Bedroom && sign==-1) continue;
-        if((id==ice::Study || id==ice::RightLounge || id==ice::Dining) && sign==1) continue;
-        float endX=id==ice::Bathroom && sign<0?56.f:0.f;
+        const auto side=sign<0?ice::West:ice::East;
+        float endX=-360;
+        // Stop at the first casing. In landscape an extra door or window
+        // can become visible beyond the original 720-unit field of view.
+        auto trimAt=[&](float at,float span,float inset) {
+            float unit=85.8f*(r.depth+.5f)/(r.depth*.5f+.5f+at+span);
+            endX=std::max(endX,360-(r.width*.5f-inset)*unit);
+        };
+        for(int i=0;i<r.doorCount;++i)
+            if(r.doors[i].wall==side) trimAt(r.doors[i].at,.61f,.115f);
+        for(int i=0;i<r.windowCount;++i)
+            if(r.windows[i].wall==side) trimAt(r.windows[i].at,1.38f,.30f);
+        endX=std::max(endX,sign<0?visible.getMinX():720-visible.getMaxX());
+        if(endX>=left) continue;
         const float ratio=(360-endX)/(360-left);
-        Vec2 side[]={{left,260},{endX,441-181*ratio},{endX,441+68*ratio},{left,509}};
-        if(sign>0) for (auto &v:side) v.x=720-v.x;
-        wall->drawSolidPoly(side,4,Color4F::WHITE);
+        const float low=441-181*ratio,high=441+68*ratio;
+        Vec2 edge[]={{left,260},{endX,low},{endX,high},{left,509}};
+        if(sign>0) for(auto &v:edge) v.x=720-v.x;
+        wall->drawSolidPoly(edge,4,Color4F::WHITE);
+        minX=std::min(minX,edge[1].x); maxX=std::max(maxX,edge[1].x);
+        minY=std::min(minY,low); maxY=std::max(maxY,high);
     }
     auto fixtures=DrawNode::create();
     auto exclude=[fixtures](float x,float y,float w,float h) {
@@ -107,7 +122,13 @@ inline void install(Node *parent,int id,int style) {
     clear->setInverted(true);
     clip->addChild(clear);
     auto d=DrawNode::create();
-    pattern(d,style,720,600);
+    // Continue the pattern to both sides in the wide camera gate.
+    // Snap to whole repeats so the pattern stays still as the panel slides.
+    const float period=style==1?72.f:style==2?18.f:style==3?56.f:60.f;
+    minX=std::floor(minX/period)*period;
+    minY=std::floor(std::max(minY,visible.getMinY())/period)*period;
+    d->setPosition(minX,minY);
+    pattern(d,style,maxX-minX,maxY-minY);
     clear->addChild(d);
 }
 }
