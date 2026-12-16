@@ -18,7 +18,7 @@ The lounge is always open. For every other room, **Level to clear** sets the cam
 
 ## Overhead artwork and editable scene
 
-The app uses the same overhead images for the house plan, each room and the furniture drawer. The 24 original models in `bake_portrait.py` occupy IDs 24–47. Blender renders them into two transparent 2048 × 1536 textures. The app positions each piece independently. The source IDs in `Classes/PortraitModels.inc` let a replacement imported through the editor use its own overhead art. The Android and Windows builds already include the baked textures in `Resources/interior/portrait`.
+The app uses overhead images for the house plan only. The 24 original models in `bake_portrait.py` occupy IDs 24–47. Blender renders them into two transparent 2048 × 1536 textures. The app positions each piece independently. The source IDs in `Classes/PortraitModels.inc` let a replacement imported through the editor use its own overhead art. The Android and Windows builds already include the baked textures in `Resources/interior/portrait`.
 
 To refresh furniture, run `blender -b --factory-startup --python-exit-code 1 -P tools/house/bake_portrait.py` with Blender 4.3 or later. To regenerate the floor, light and shadow textures, install `@napi-rs/canvas` for Node.js and run `node tools/house/bake_surfaces.cjs`. Run both commands from the repository root.
 
@@ -35,7 +35,7 @@ The scene packs its floor textures and uses linked collections for repeated furn
 
 ## Front camera artwork
 
-The seven original rooms have separate empty backgrounds. The game projects the saved furniture and live penguin over each background, sorted by distance from the camera. Room finishes tint the background. The models have four front-camera renders per item, one per quarter turn. Custom artwork without these renders falls back to the imported top image. New rooms created in the desktop editor retain overhead mode.
+The seven original rooms have separate empty backgrounds. The game projects the saved furniture and live penguin over each background, sorted by distance from the camera. Room finishes tint the background. The models have four front-camera renders per item, one per quarter turn. Custom artwork without these renders falls back to the imported top image. Rooms added in the desktop editor use the lounge background. The room, furniture drawer, placement editor and style preview all use a single fixed camera that fits the complete 1536 × 1280 image in the available area.
 
 After exporting the editable scene above, run these commands from the project root with Blender 4.3 and Node.js with `@napi-rs/canvas` installed. The intermediate files stay outside the shipped resources.
 

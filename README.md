@@ -51,7 +51,7 @@ Open the map from the pause menu or from the title after clearing level 1. The m
 
 ### Pet Home 1.11.0
 
-Select **Pet home** above Pets on the campaign map. The selected penguin wears its equipped hat. The home uses natural oak, plaster, travertine, soft textiles and sage cabinetry. The furnished plan always looks straight down. Rooms open in **Top view** and fill the space between the header and bottom controls. The camera can crop the sides on a narrow display.
+Select **Pet home** above Pets on the campaign map. The selected penguin wears its equipped hat. The home uses natural oak, plaster, travertine, soft textiles and sage cabinetry. The furnished house plan is the room selector. Each room opens directly in a fixed front view. The full width stays visible with space above and below on phones. Furniture and room styles use the same camera.
 
 | Room | Opens after | Starter furniture |
 | --- | --- | --- |
@@ -65,15 +65,13 @@ Select **Pet home** above Pets on the campaign map. The selected penguin wears i
 
 Complete the listed level to open its room. Existing campaign wins count. No purchase is required. The house uses the next playable campaign level already stored by the game. Replays and losses cannot advance it. The separate Pets button still has its own level requirement.
 
-On the **House plan**, tap an open room to enter. **Next room** skips locked rooms. In a room, swipe to pan or pinch to zoom. Use the mouse wheel or the zoom buttons to adjust from 75% to 250%. Tap the percentage to see the entire room at 100%. Tap it again to fill the screen.
+On the **House plan**, tap an open room to enter. **Next room** skips locked rooms. Choose **House plan** to return. The camera stays at 100% with no pinch, wheel, zoom buttons or view switch.
 
-Open **Furniture** to move items or drag a new one onto an unlocked floor. The drawer remembers its own zoom and pan so you can position objects along the walls. **Done** closes it and restores the larger view.
+Open **Furniture** to drag a piece into the room. Move it up the floor to place it farther away, or down to bring it closer. Drag artwork onto the back or side walls. A red highlight indicates a blocked position. Drop outside the picture to cancel. **Done** closes the drawer.
 
-**All furniture** contains 24 modern pieces and 24 original items. Each room holds up to 24 pieces. Tap a piece to rotate, flip, resize or put it away. A red outline indicates an obstruction. Rugs can go under furniture. Peach is free. Buying a Mint or Berry finish unlocks it across the house. Berry becomes available at map level 5.
+**All furniture** contains 24 modern pieces and 24 original items. Each room holds up to 24 pieces. Tap a piece to rotate, flip, resize or put it away. The percentage in this editor changes the size of that piece only. Rugs can go under furniture. Peach is free. Buying a Mint or Berry finish unlocks it across the house. Berry becomes available at map level 5.
 
-Tap **Front view** in any of the seven rooms to look toward the back wall. Swipe horizontally to see both sides, even at 100%. Pinch or use **−** and **+** to zoom up to 250%. Tap the percentage to recenter. **Top view** returns to the previous overhead framing. Each room remembers its camera settings until you leave Pet Home.
-
-The front camera cuts away the near wall and objects within 0.91 m of it. For exact placement, tap a visible piece or open **Furniture**. Editing and style previews use the overhead camera. **Done** takes you back to the selected view.
+The front camera cuts away the near wall and objects within 0.91 m of it. Choose **Furniture** → **In room** and use **Next** to reach hidden pieces. Items outside the frame appear as translucent previews while selected. Drag one into the room to move it.
 
 In **Room styles**, choose **Keep my layout** to change only the finish. **Furnished layout** stages the selected room again. Review the preview before replacing your layout. The first four save IDs still represent the lounge, bedroom, kitchen and study. Unedited 1.9.9 and 1.10.0 layouts receive the new furniture. Customized layouts retain their pieces, finishes and saved coordinates, although changing the dimensions can move their physical positions.
 

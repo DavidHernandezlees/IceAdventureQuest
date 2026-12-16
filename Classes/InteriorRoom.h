@@ -1,11 +1,9 @@
 #pragma once
 #include "RoomProjection.h"
 #include "base/CCRefPtr.h"
-#include "InteriorCamera.h"
 #include "platform/CCGLView.h"
 #include "ui/UILayout.h"
 #include <functional>
-namespace cocos2d { class Label; }
 
 class InteriorRoom : public cocos2d::ui::Layout {
 public:
@@ -22,26 +20,16 @@ private:
     };
     void render();
     const ice::RoomDesign &saved() const;
-    void drawPiece(int index);
     void showResident();
-    void switchView();
+    void togglePlan();
     void showCatalog();
     void catalogTile(int index,cocos2d::Rect bounds,bool full);
     void showInventory();
     bool expanded() const {return drawer || page!=Catalog;}
-    bool frontView() const {return !overview && !expanded() && front[roomId];}
     void drawPlan();
     void drawFront();
     void releaseFrontRoom();
-    int cameraIndex() const {
-        if (frontView()) return 2*(ice::houseRoomCount+1)+roomId;
-        int index=overview?ice::houseRoomCount:roomId;
-        return expanded()?index+ice::houseRoomCount+1:index;
-    }
-    interior::Camera &camera() {return cameras[cameraIndex()];}
     cocos2d::Vec2 scenePoint(cocos2d::Vec2 point) const;
-    void cameraMove(cocos2d::Vec2 oldFocus,cocos2d::Vec2 newFocus,float zoom);
-    void updateCamera();
     void lift(cocos2d::Touch *touch,bool cancelled);
     void showEditor();
     void showRooms();
@@ -74,25 +62,17 @@ private:
     cocos2d::Rect viewportRect,display;
     cocos2d::Size previousSize;
     ResolutionPolicy previousPolicy=ResolutionPolicy::SHOW_ALL;
-    interior::Frame framing{};
 
     ice::PlacedItem originalPiece{ice::Chair,360,112};
     std::string notice;
     cocos2d::Node *scene=nullptr;
     cocos2d::RefPtr<cocos2d::Node> resident;
     std::vector<cocos2d::Node *> pieces;
-    std::array<std::vector<cocos2d::Node *>,ice::houseRoomCount> planPieces;
-    std::array<cocos2d::Node *,ice::houseRoomCount> planLayers{};
     std::vector<Target> targets;
-
-    std::array<interior::Camera,3*ice::houseRoomCount+2> cameras;
-    std::array<bool,ice::houseRoomCount> front{},seenFront{};
     int frontBackground=-1;
-    std::array<bool,ice::houseRoomCount> visited{};
-    cocos2d::Label *zoomLabel=nullptr;
     int finger=-1, second=-1, pressed=-1, grabbed=-1;
-    bool gesture=false, panning=false;
-    cocos2d::Vec2 primaryPoint, secondPoint, panPoint;
+    bool gesture=false;
+    cocos2d::Vec2 primaryPoint;
     bool dragging=false, fromCatalog=false;
     cocos2d::Vec2 start, origin;
 };
