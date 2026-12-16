@@ -1,6 +1,7 @@
 #pragma once
 #include "RoomProjection.h"
 #include "InteriorLayout.h"
+#include "base/CCRefPtr.h"
 #include "platform/CCGLView.h"
 #include "ui/UILayout.h"
 #include <functional>
@@ -82,7 +83,7 @@ private:
     bool overview=true;
     int focusRoom=0;
     bool swiping=false;
-    float spacing=0, radius=0, rowY=0;
+    interior::PlanLayout carousel{};
     std::array<cocos2d::Node *,5> circles{};
     float top=0;
     cocos2d::Rect viewportRect,display,safe,popupRect;
@@ -94,6 +95,7 @@ private:
     cocos2d::Node *scene=nullptr;
     std::vector<cocos2d::Node *> pieces;
     std::vector<Target> targets;
+    cocos2d::RefPtr<cocos2d::Node> planImage;
     int frontBackground=-1;
     int finger=-1, second=-1, pressed=-1, grabbed=-1;
     bool gesture=false;

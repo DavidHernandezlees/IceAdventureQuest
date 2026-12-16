@@ -363,6 +363,19 @@ int main() {
     };
     for(float w:{720.f,1024.f,1440.f,2048.f}) for(float h:{570.f,724.f,1088.f,1248.f,1408.f,1920.f})
         fillsScreen(w,h);
+    // An asymmetric safe area still leaves the selected room on the
+    // display centre and both arrows clear of the neighboring previews.
+    for (auto dimensions:{std::array<float,2>{720,1440},{1440,800},{1024,1024},{960,1280}}) {
+        const float w=dimensions[0],h=dimensions[1];
+        for (auto safe:{interior::Focus{0,0,w,h},{72,20,w,h-10},{0,0,w-12,h-64}}) {
+            const auto layout=interior::planLayout(w,h,safe);
+            assert(layout.x==w/2 && layout.y==h/2);
+            const float edge=layout.radius+92*layout.scale;
+            assert(layout.x-edge>=safe.left && layout.x+edge<=safe.right);
+            assert(layout.y-layout.radius>safe.bottom && layout.y+layout.radius<safe.top);
+            assert(layout.spacing-interior::neighborScale*layout.radius>edge);
+        }
+    }
     assert(interior::swipeStep(-102,6,430)==1);
     assert(interior::swipeStep(92,14,430)==-1);
     assert(interior::swipeStep(15,2,430)==0);

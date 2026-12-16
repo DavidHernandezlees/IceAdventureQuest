@@ -11,9 +11,24 @@ inline int swipeStep(float dx,float dy,float spacing) {
 }
 constexpr const char *surfaceChanged="ice.petHome.surfaceChanged";
 
-// All coordinates are relative to the safe area, in screen units. Keep
-// popups next to the subject, even if it is partly outside the camera.
 struct Focus { float left,bottom,right,top; };
+// Position the carousel on the physical display centre. A notch on one
+// side can limit its size, but must not push the selected room off centre.
+constexpr float neighborScale=.66f;
+struct PlanLayout { float x,y,scale,radius,spacing; };
+inline PlanLayout planLayout(float width,float height,Focus safe) {
+    const float x=width*.5f,y=height*.5f;
+    const float halfWidth=std::min(x-safe.left,safe.right-x);
+    const float halfHeight=std::min(y-safe.bottom,safe.top-y);
+    const float scale=std::min(1.22f,std::min(halfWidth/360,halfHeight/400));
+    const float radius=std::min(halfWidth*.61f,halfHeight*.5f);
+    // Leave a 98-unit gap between the large circle and its smaller
+    // neighbours for the navigation arrows and their touch areas.
+    return {x,y,scale,radius,(1+neighborScale)*radius+98*scale};
+}
+
+// Popup coordinates are relative to the safe area, in screen units. Keep
+// popups next to the subject, even if it is partly outside the camera.
 enum class Side { Below,Above,Right,Left,None };
 struct Popup { float x,y,scale; Side side; };
 constexpr float itemWidth=500, itemHeight=292;

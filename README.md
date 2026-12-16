@@ -51,7 +51,7 @@ Open the map from the pause menu or from the title after clearing level 1. The m
 
 ### Pet Home 1.11.0
 
-Select **Pet home** above Pets on the campaign map. The House Plan shows each room’s saved furniture in a circle over a front view of the starter Lounge with Luxe furniture and Gold silk wallpaper. The backdrop stays separate from your saved rooms. A gold rim marks the selected room. Swipe horizontally or tap the arrows to center a room. Tap the center or **Enter room** to open it. The lounge opens first. Each padlock shows the level to clear.
+Select **Pet home** above Pets on the campaign map. The House Plan centers the selected room on the screen. The color previews show each room’s saved furniture against a blurred grayscale view of the starter Lounge with Luxe furniture and Gold silk wallpaper. The backdrop stays separate from your saved rooms. A gold rim marks the selected room. Swipe horizontally or tap the arrows to center a room. Tap the center or **Enter room** to open it. The lounge opens first. Each padlock shows the level to clear.
 
 | Room | Opens after | Starter furniture |
 | --- | --- | --- |

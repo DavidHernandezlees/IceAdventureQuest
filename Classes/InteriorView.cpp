@@ -164,6 +164,55 @@ void frontRoom(Node *parent,int id,int theme,int wallpaper,const cocos2d::Rect &
     parent->addChild(shell,-1);
     paper::install(parent,backdropId(id),wallpaper,visible);
 }
+Node *planBackground(Node *lounge,Size size) {
+    // Work at one fifth resolution. Extra pixels around the viewport keep
+    // the two blur passes from sampling a dark border at the screen edges.
+    constexpr int pad=4, step=5;
+    const int w=int(std::ceil(size.width/step))+2*pad;
+    const int h=int(std::ceil(size.height/step))+2*pad;
+    auto room=RenderTexture::create(w,h,Texture2D::PixelFormat::RGBA8888,GL_DEPTH24_STENCIL8);
+    auto horizontal=RenderTexture::create(w,h);
+    auto result=RenderTexture::create(w,h);
+    if (!room || !horizontal || !result) return LayerColor::create(Color4B(96,96,96,255));
+
+    auto source=Node::create();
+    source->addChild(lounge);
+    source->setScale(1.f/step);
+    source->setPosition(pad,pad);
+    // The room uses stencil masks around the wallpaper and fixtures.
+    room->beginWithClear(.5f,.5f,.5f,1,1,0);
+    source->visit();
+    room->end();
+
+    // Separable Gaussian using the built-in sprite shaders. The weights
+    // sum to 255. Convert to grey and soften contrast in the last pass.
+    auto blur=[&](RenderTexture *input,RenderTexture *output,bool vertical) {
+        const GLubyte weights[]={6,16,31,47,55,47,31,16,6};
+        const float base=vertical?.08f:0.f;
+        output->beginWithClear(base,base,base,1);
+        for(int i=-pad;i<=pad;++i) {
+            auto sample=Sprite::createWithTexture(input->getSprite()->getTexture());
+            sample->setFlippedY(true);
+            sample->setPosition(w*.5f+(vertical?0:i),h*.5f+(vertical?i:0));
+            sample->setBlendFunc({GL_ONE,GL_ONE});
+            sample->setOpacityModifyRGB(true);
+            sample->setOpacity(weights[i+pad]);
+            if (vertical) {
+                sample->setGLProgramState(GLProgramState::getOrCreateWithGLProgramName(
+                    GLProgram::SHADER_NAME_POSITION_GRAYSCALE));
+                sample->setColor(Color3B(172,172,172));
+            }
+            sample->visit();
+        }
+        output->end();
+    };
+    blur(room,horizontal,false);
+    blur(horizontal,result,true);
+    result->getSprite()->setScale(step);
+    result->setPosition(size.width*.5f,size.height*.5f);
+    return result;
+}
+
 void wallpaperSample(Node *parent,int pattern,Rect box) {
     auto drawing=DrawNode::create();
     drawing->setPosition(box.origin);

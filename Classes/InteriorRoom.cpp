@@ -150,10 +150,12 @@ void InteriorRoom::resize() {
     setPosition(Vec2::ZERO);
     setContentSize(size);
     display={0,0,size.width,size.height};
+    planImage=nullptr;
     render();
 }
 void InteriorRoom::onExit() {
     allowRotation(false);
+    planImage=nullptr;
     releaseFrontRoom();
     interior::releaseFurniturePages(true);
     ui::Layout::onExit();
@@ -372,34 +374,38 @@ void chevron(Node *parent,float x,float y,int direction) {
 void InteriorRoom::movePlan(float offset) {
     for(int i=-2;i<=2;++i) {
         auto item=circles[i+2];
-        float dx=i*spacing+offset;
-        item->setPosition(safe.getMidX()+dx,rowY);
+        float dx=i*carousel.spacing+offset;
+        item->setPosition(carousel.x+dx,carousel.y);
         // Taper the outer previews away as the next neighbor slides in.
-        const float distance=std::abs(dx)/spacing;
+        const float distance=std::abs(dx)/carousel.spacing;
         item->setVisible(distance<2);
-        const float scale=distance<=1 ? 1-.34f*distance : .66f*(2-distance);
+        const float edge=interior::neighborScale;
+        const float scale=distance<=1 ? 1-(1-edge)*distance : edge*(2-distance);
         item->setScale(std::max(.001f,scale));
     }
 }
 void InteriorRoom::stepPlan(int step) {
     // Slide from the current drag position. Keep the layout in sync
     // with the focused room even if rotation interrupts the transition.
-    const float offset=circles[2]->getPositionX()-safe.getMidX();
+    const float offset=circles[2]->getPositionX()-carousel.x;
     if (step!=0) {
         focusRoom=planNeighbor(focusRoom,step);
         render();
     } else if (offset==0) {
         return;
     }
-    const float from=offset+step*spacing;
+    const float from=offset+step*carousel.spacing;
     movePlan(from);
     controls->runAction(EaseSineOut::create(ActionFloat::create(.18f,from,0,
         [this](float x){movePlan(x);})));
 }
 void InteriorRoom::enterPlan(bool openShop) {
     if (!ice::roomUnlocked(focusRoom,mapLevel)) {
-        movePlan(0);
+        // Don't let an unfinished slide move the circle during its shake.
+        controls->stopAllActions();
         auto c=circles[2];
+        c->stopAllActions();
+        movePlan(0);
         c->runAction(Sequence::create(MoveBy::create(.055f,{7,0}),MoveBy::create(.11f,{-14,0}),
                                       MoveBy::create(.055f,{7,0}),nullptr));
         return;
@@ -411,30 +417,15 @@ void InteriorRoom::enterPlan(bool openShop) {
 }
 void InteriorRoom::drawPlan() {
     const auto size=safe.size;
-    const float scale=std::min(1.22f,std::min(size.width/720,size.height/800));
+    carousel=interior::planLayout(display.size.width,display.size.height,
+        {safe.getMinX(),safe.getMinY(),safe.getMaxX(),safe.getMaxY()});
+    const float scale=carousel.scale, radius=carousel.radius, r=radius/scale;
     controls->setScale(scale);
     controls->setPosition(safe.getMidX()-360*scale,safe.getMinY());
     top=size.height/scale-96;
     viewportRect=safe;
     const bool compact=top<1100;
-    // On wide phones flank the previews with the two actions so that the
-    // central furniture stays above the controls. In portrait stack them.
-    const float width=size.width/scale;
-    const bool flank=width>=1280 && compact;
-    // In portrait reserve the space up to the front edge of the starter rug
-    // for the controls, including the room name above the selected preview.
-    const float floorY=(scene->getPositionY()+210*scene->getScale()-safe.getMinY())/scale;
-    const float r=compact?(top+96)*.134f:
-        std::max(130.f,std::min(width*.286f,(floorY-370)*.5f));
-    radius=r*scale;
-    spacing=std::max(radius*(flank?2.51f:compact?2.34f:2.11f),radius*1.66f+88*scale);
-    const float center=r+(flank?108:compact?194:285);
-    rowY=safe.getMinY()+center*scale;
-
-    // Preserve the fabric and wallpaper colours above the navigation.
-    auto shade=LayerGradient::create(Color4B(13,26,38,0),Color4B(13,26,38,65));
-    shade->setContentSize(display.size);
-    addChild(shade);
+    const Vec2 mid=controlPoint({carousel.x,carousel.y});
 
     auto order=planOrder();
     header(compact);
@@ -464,41 +455,40 @@ void InteriorRoom::drawPlan() {
             lock->setScale(radius/162.f);
             padlock(lock);
             // Portrait leaves just the edge of each adjacent preview visible.
-            if (i==0 || spacing+.46f*radius<=size.width*.5f)
-                caption(lock,flank && i==0?clearLabel(id):tr("level")+" "+std::to_string(ice::roomSpecs[id].clearLevel),
+            const float available=i<0?carousel.x-safe.getMinX():safe.getMaxX()-carousel.x;
+            if (i==0 || carousel.spacing+.46f*radius<=available)
+                caption(lock,tr("level")+" "+std::to_string(ice::roomSpecs[id].clearLevel),
                         31,0,-55,209)->enableOutline(blueEdge,3);
         }
     }
     movePlan(0);
-    const float dots=center-r-(compact?56:60);
-    gameUI::panel(controls,227,dots-19,266,38,Color4F(.04f,.22f,.50f,.60f),19);
+    const float dots=mid.y-r-(compact?46:66);
+    gameUI::panel(controls,mid.x-133,dots-19,266,38,Color4F(.04f,.22f,.50f,.60f),19);
     for(int j=0;j<ice::houseRoomCount;++j) {
         const bool active=order[j]==focusRoom;
-        float x=360+(j-(ice::houseRoomCount-1)*.5f)*35;
+        float x=mid.x+(j-(ice::houseRoomCount-1)*.5f)*35;
         if(active) gameUI::panel(controls,x-13,dots-7,26,14,Color4F(1,.84f,.19f,1),7);
         else ellipse(controls,x,dots,6,6,white);
     }
-    const float title=compact?center-r-4:center+r+52;
-    caption(controls,tr(ice::roomSpecs[focusRoom].name),compact?44:55,360,title,552)
+    const float title=mid.y+r+(compact?50:68);
+    caption(controls,tr(ice::roomSpecs[focusRoom].name),compact?44:55,mid.x,title,552)
         ->enableOutline(blueEdge,4);
-    if (!compact) caption(controls,tr("roomSwipe"),28,360,dots-60,630)->enableOutline(blueEdge,3);
+    if (!compact) caption(controls,tr("roomSwipe"),28,mid.x,dots-68,630)->enableOutline(blueEdge,3);
     for(int sign:{-1,1}) {
-        const float x=360+sign*(r+48);
-        chevron(controls,x,center,sign);
-        targets.push_back({{x-43,center-46,86,92},[this,sign]{stepPlan(sign);},-1});
+        const float x=mid.x+sign*(r+49);
+        chevron(controls,x,mid.y,sign);
+        targets.push_back({{x-43,mid.y-46,86,92},[this,sign]{stepPlan(sign);},-1});
     }
-    const float y=flank?88:compact?65:79;
+    const float y=compact?68:std::max(78.f,(dots-70)*.46f);
     if (ice::roomUnlocked(focusRoom,mapLevel)) {
         for(bool shop:{false,true}) {
-            const float w=flank?std::min(324.f,width*.5f-368):324;
-            const float offset=flank?std::min(width*.5f-w*.5f-28,548.f):170.f;
-            const float x=360+(shop?offset:-offset);
-            gameUI::picture(controls,shop?"btn_6.png":"btn_8.png",x,y,w+30,113);
-            caption(controls,tr(shop?"roomShop":"roomEnter"),34,x,y+5,w-44)
+            const float x=shop?530:190;
+            gameUI::picture(controls,shop?"btn_6.png":"btn_8.png",x,y,354,113);
+            caption(controls,tr(shop?"roomShop":"roomEnter"),34,x,y+5,280)
                 ->enableOutline(shop?blueEdge:Color4B(28,112,5,255),3);
-            targets.push_back({{x-w*.5f,y-49,w,98},[this,shop]{enterPlan(shop);},-1});
+            targets.push_back({{x-162,y-49,324,98},[this,shop]{enterPlan(shop);},-1});
         }
-    } else if (!flank) {
+    } else {
         gameUI::picture(controls,"btn_8_gray.png",360,y,402,113);
         caption(controls,clearLabel(focusRoom),34,360,y+5,322)->enableOutline(Color4B(46,68,93,255),3);
     }
@@ -616,6 +606,13 @@ void InteriorRoom::render() {
     // The room always fills the same viewport. The safe area constrains
     // controls only, so opening an editor never moves a piece under a finger.
     viewportRect=display;
+    if (!overview) planImage=nullptr;
+    if (planImage) {
+        scene=planImage.get();
+        addChild(scene);
+        drawPlan();
+        return;
+    }
     auto frame=interior::frontFrame(display.size.width,display.size.height);
     if (overview) {
         // Put the seating above the carousel, within the existing shell.
@@ -624,15 +621,19 @@ void InteriorRoom::render() {
         frame.cy=std::max(interior::shellCenterY-interior::shellHeight*.5f+half,
                           625.f-.235f*half-.32f*extra);
     }
-    scene=Node::create();addChild(scene);
+    scene=Node::create();
     scene->setScale(frame.scale);
     scene->setPosition(frame.left(display.size.width),frame.bottom(display.size.height));
     if (overview) {
         static const auto lounge=ice::planBackdrop();
         drawFront(ice::Lounge,lounge);
+        scene=interior::planBackground(scene,display.size);
+        planImage=scene;
+        addChild(scene);
         drawPlan();
         return;
     }
+    addChild(scene);
     drawFront(roomId,draft);
     switch (page) {
         case Room: roomControls(); break;
@@ -921,8 +922,8 @@ void InteriorRoom::begin(Vec2 point) {
         for(auto item:circles) item->stopAllActions();
         movePlan(0);
         swiping=true;
-        const float dx=point.x-safe.getMidX(),dy=point.y-rowY;
-        if (dx*dx+dy*dy<=radius*radius) touchedRoom=focusRoom;
+        const float dx=point.x-carousel.x,dy=point.y-carousel.y;
+        if (dx*dx+dy*dy<=carousel.radius*carousel.radius) touchedRoom=focusRoom;
         return;
     }
     const Vec2 local=scenePoint(point);
@@ -944,7 +945,7 @@ void InteriorRoom::begin(Vec2 point) {
 void InteriorRoom::move(Vec2 point) {
     if (overview) {
         if (swiping && std::abs(point.x-start.x)>std::abs(point.y-start.y))
-            movePlan(std::max(-spacing,std::min(spacing,point.x-start.x)));
+            movePlan(std::max(-carousel.spacing,std::min(carousel.spacing,point.x-start.x)));
         return;
     }
     if (previewing()) return;
@@ -980,12 +981,12 @@ void InteriorRoom::end(Vec2 point,bool cancelled) {
     if (overview && swiping) {
         swiping=false;
         const auto delta=point-start;
-        int step=cancelled?0:interior::swipeStep(delta.x,delta.y,spacing);
+        int step=cancelled?0:interior::swipeStep(delta.x,delta.y,carousel.spacing);
         if (!cancelled && delta.length()<22) {
             if (touchedRoom>=0) {enterPlan(false);return;}
             for(int sign:{-1,1}) {
                 const auto side=circles[2+sign];
-                if (start.distance(side->getPosition())<=radius*side->getScale()) step=sign;
+                if (start.distance(side->getPosition())<=carousel.radius*side->getScale()) step=sign;
             }
         }
         stepPlan(step);
