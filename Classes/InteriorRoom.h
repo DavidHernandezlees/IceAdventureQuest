@@ -35,6 +35,7 @@ private:
     void togglePlan();
     void showCatalog();
     void drawPlan();
+    void releasePlanBackground();
     void movePlan(float offset);
     void stepPlan(int step);
     void enterPlan(bool openShop);
@@ -94,6 +95,7 @@ private:
     cocos2d::Node *scene=nullptr;
     std::vector<cocos2d::Node *> pieces;
     std::vector<Target> targets;
+    std::string planBackground;
     int frontBackground=-1;
     int finger=-1, second=-1, pressed=-1, grabbed=-1;
     bool gesture=false;

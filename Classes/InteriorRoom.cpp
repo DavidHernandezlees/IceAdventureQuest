@@ -154,6 +154,7 @@ void InteriorRoom::resize() {
 }
 void InteriorRoom::onExit() {
     allowRotation(false);
+    releasePlanBackground();
     releaseFrontRoom();
     interior::releaseFurniturePages(true);
     ui::Layout::onExit();
@@ -408,6 +409,11 @@ void InteriorRoom::enterPlan(bool openShop) {
     if (openShop) shop(false);
     else home();
 }
+void InteriorRoom::releasePlanBackground() {
+    if (planBackground.empty()) return;
+    Director::getInstance()->getTextureCache()->removeTextureForKey(planBackground);
+    planBackground.clear();
+}
 void InteriorRoom::drawPlan() {
     const auto size=safe.size;
     const float scale=std::min(1.22f,std::min(size.width/720,size.height/800));
@@ -422,14 +428,26 @@ void InteriorRoom::drawPlan() {
     const float center=(top+110)*.5f;
     rowY=safe.getMinY()+center*scale;
 
-    // Anchor the panorama near the ice so the cabins remain visible in landscape.
-    auto sky=Sprite::create("images/background/bg_01.jpg");
-    const auto art=sky->getContentSize();
-    const float cover=std::max(display.size.width/art.width,display.size.height/art.height);
-    sky->setAnchorPoint({.5f,0});
-    sky->setScale(cover);
-    sky->setPosition(display.getMidX(),(display.size.height-art.height*cover)*.13f);
-    addChild(sky);
+    // Keep the lounge furniture in frame on a tall phone. Reuse the texture
+    // when swiping and release it when the orientation or view changes.
+    const bool wide=display.size.width>=display.size.height;
+    const char *path=wide ? "interior/plan-wide.webp" : "interior/plan-tall.webp";
+    if (planBackground!=path) {
+        releasePlanBackground();
+        planBackground=path;
+    }
+    auto lounge=Sprite::create(planBackground);
+    if (lounge) {
+        const auto art=lounge->getContentSize();
+        const float cover=std::max(display.size.width/art.width,display.size.height/art.height);
+        lounge->setScale(cover);
+        lounge->setPosition(display.getMidX(),display.getMidY());
+        addChild(lounge);
+    }
+    // Tone down the bright windows behind the title. Leave the seating brighter.
+    auto shade=LayerGradient::create(Color4B(17,22,44,82),Color4B(17,22,44,32));
+    shade->setContentSize(display.size);
+    addChild(shade);
 
     auto order=planOrder();
     header(compact);
@@ -606,6 +624,7 @@ void InteriorRoom::render() {
     controls=Node::create();
     addChild(controls,3);
     if (overview) {drawPlan();return;}
+    releasePlanBackground();
 
     // The room always fills the same viewport. The safe area constrains
     // controls only, so opening an editor never moves a piece under a finger.
