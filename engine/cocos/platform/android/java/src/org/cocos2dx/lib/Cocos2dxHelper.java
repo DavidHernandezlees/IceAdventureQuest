@@ -36,14 +36,11 @@ import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
-import android.content.pm.PackageManager.NameNotFoundException;
 import android.content.res.AssetFileDescriptor;
 import android.content.res.AssetManager;
 import android.net.Uri;
 import android.os.Build;
-import android.os.Environment;
 import android.os.IBinder;
-import android.os.ParcelFileDescriptor;
 import android.os.Vibrator;
 import android.preference.PreferenceManager.OnActivityResultListener;
 import android.util.DisplayMetrics;
@@ -56,17 +53,13 @@ import android.view.ViewConfiguration;
 import android.view.Window;
 import android.view.WindowManager;
 
-import com.android.vending.expansion.zipfile.APKExpansionSupport;
 import com.android.vending.expansion.zipfile.ZipResourceFile;
 
 import com.enhance.gameservice.IGameTuningService;
 
 import java.io.IOException;
 import java.io.File;
-import java.io.FilenameFilter;
 import java.io.UnsupportedEncodingException;
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -179,54 +172,22 @@ public class Cocos2dxHelper {
         }
     }
     
-    // This function returns the absolute path to the OBB if it exists,
-    // else it returns the absolute path to the APK.
-    public static String getAssetsPath()
-    {
-        if (Cocos2dxHelper.sAssetsPath.equals("")) {
-
-            String pathToOBB = Environment.getExternalStorageDirectory().getAbsolutePath() + "/Android/obb/" + Cocos2dxHelper.sPackageName;
-
-	    	// Listing all files inside the folder (pathToOBB) where OBB files are expected to be found.
-            String[] fileNames = new File(pathToOBB).list(new FilenameFilter() { // Using filter to pick up only main OBB file name.
-                public boolean accept(File dir, String name) {
-                    return name.startsWith("main.") && name.endsWith(".obb");  // It's possible to filter only by extension here to get path to patch OBB file also.
-                }
-            });
-
-            String fullPathToOBB = "";
-            if (fileNames != null && fileNames.length > 0)  // If there is at least 1 element inside the array with OBB file names, then we may think fileNames[0] will have desired main OBB file name.
-                fullPathToOBB = pathToOBB + "/" + fileNames[0];  // Composing full file name for main OBB file.
-
-            File obbFile = new File(fullPathToOBB);
-            if (obbFile.exists())
-                Cocos2dxHelper.sAssetsPath = fullPathToOBB;
-            else
-                Cocos2dxHelper.sAssetsPath = Cocos2dxHelper.sActivity.getApplicationInfo().sourceDir;
-        }
-        
-        return Cocos2dxHelper.sAssetsPath;
+    // Use the same verified file for native assets and Android audio, including
+    // when several versions are installed. Embedded builds ignore old OBBs.
+    public static void setObbFile(File file) throws IOException {
+        String path = file.getAbsolutePath();
+        sOBBFile = new ZipResourceFile(path);
+        sAssetsPath = path;
     }
-    
+
+    public static String getAssetsPath() {
+        return sAssetsPath.isEmpty() ? sActivity.getApplicationInfo().sourceDir : sAssetsPath;
+    }
+
     public static ZipResourceFile getObbFile() {
-        if (null == sOBBFile) {
-            int versionCode = 1;
-            try {
-                versionCode = Cocos2dxActivity.getContext().getPackageManager().getPackageInfo(Cocos2dxHelper.getCocos2dxPackageName(), 0).versionCode;
-            } catch (NameNotFoundException e) {
-                e.printStackTrace();
-            }
-
-            try {
-                sOBBFile = APKExpansionSupport.getAPKExpansionZipFile(Cocos2dxActivity.getContext(), versionCode, 0);
-            } catch (IOException e) {
-                e.printStackTrace();
-            }
-        }
-
         return sOBBFile;
     }
-    
+
     //Enhance API modification begin
     private static ServiceConnection connection = new ServiceConnection() {
         public void onServiceConnected(ComponentName name, IBinder service) {
@@ -342,26 +303,20 @@ public class Cocos2dxHelper {
     }
     
     public static long[] getObbAssetFileDescriptor(final String path) {
-        long[] array = new long[3];
-        if (Cocos2dxHelper.getObbFile() != null) {
-            AssetFileDescriptor descriptor = Cocos2dxHelper.getObbFile().getAssetFileDescriptor(path);
-            if (descriptor != null) {
-                try {
-                    ParcelFileDescriptor parcel = descriptor.getParcelFileDescriptor();
-                    Method method = parcel.getClass().getMethod("getFd", new Class[] {});
-                    array[0] = (Integer)method.invoke(parcel);
-                    array[1] = descriptor.getStartOffset();
-                    array[2] = descriptor.getLength();
-                } catch (NoSuchMethodException e) {
-                    Log.e(Cocos2dxHelper.TAG, "Accessing file descriptor directly from the OBB is only supported from Android 3.1 (API level 12) and above.");
-                } catch (IllegalAccessException e) {
-                    Log.e(Cocos2dxHelper.TAG, e.toString());
-                } catch (InvocationTargetException e) {
-                    Log.e(Cocos2dxHelper.TAG, e.toString());
+        if (sOBBFile != null) {
+            try (AssetFileDescriptor asset = sOBBFile.getAssetFileDescriptor(path)) {
+                if (asset != null) {
+                    long offset = asset.getStartOffset();
+                    long length = asset.getLength();
+                    // The native OpenSL player owns this descriptor and closes it.
+                    int fd = asset.getParcelFileDescriptor().detachFd();
+                    return new long[]{fd, offset, length};
                 }
+            } catch (IOException e) {
+                Log.e(TAG, "Cannot open expansion audio " + path, e);
             }
         }
-        return array;
+        return new long[3];
     }
 
     public static void preloadBackgroundMusic(final String pPath) {

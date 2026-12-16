@@ -8,6 +8,7 @@
 **/.cxx/
 **/.externalNativeBuild/
 *.apk
+*.obb
 *.aab
 *.jks
 *.keystore

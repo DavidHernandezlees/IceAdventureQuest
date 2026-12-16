@@ -242,6 +242,9 @@ bool FileUtilsAndroid::isDirectoryExistInternal(const std::string& dirPath) cons
             s += ASSETS_FOLDER_NAME_LENGTH;
         }
 
+        if (obbfile && obbfile->fileExists(std::string(s) + "/"))
+            return true;
+
         if (FileUtilsAndroid::assetmanager)
         {
             AAssetDir* aa = AAssetManager_openDir(FileUtilsAndroid::assetmanager, s);
@@ -366,6 +369,8 @@ FileUtils::Status FileUtilsAndroid::getContents(const std::string& filename, Res
     
     if (obbfile)
     {
+        // ZipFile has one seek cursor shared by the loader and render threads.
+        DECLARE_GUARD;
         if (obbfile->getFileData(relativePath, buffer))
             return FileUtils::Status::OK;
     }

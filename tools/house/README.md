@@ -91,6 +91,6 @@ The editor retains its five-image import format for compatibility. The mobile ga
 
 Save the entry, review the changes to `content/house.json` and any new images in `Resources/interior/custom/`, then rebuild and test the APK. CMake regenerates the C++ catalog from the manifest during the usual build. Room and furniture IDs are append-only so saved layouts, purchases, and coin balances survive updates. The editor keeps published placement types fixed. Change the finish or geometry of an existing room with care because it also changes how saved furniture fits.
 
-On Windows, build the playhouse preview with `gradlew.bat -PhousePreview :app:assembleDebug`. For an in-place update, Android requires the same signing key as the installed APK.
+On Windows, build the playhouse preview with `gradlew.bat -PhousePreview :app:assembleDebug`. Copy the matching OBB from `proj.android/app/build/outputs/obb/debug` to `Android/obb/com.iceadventurequest.frosttrail.chalet/` on the device before opening the preview. For an in-place update, Android requires the same signing key as the installed APK.
 
 To try a new entry on Android, open **Pet home**, swipe to the new room and tap its center. Select **Furniture shop** and **All furniture** to find a new piece, place it, turn it using **Rotate**, check its placement on the plan, and reopen the room to verify its save.

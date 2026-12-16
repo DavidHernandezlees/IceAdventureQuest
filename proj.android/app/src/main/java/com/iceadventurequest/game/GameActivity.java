@@ -2,7 +2,9 @@ package com.iceadventurequest.game;
 
 import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
-import android.os.Bundle;
+import android.app.AlertDialog;
+import android.view.Gravity;
+import android.widget.TextView;
 import android.util.Base64;
 import android.view.InputDevice;
 import android.view.MotionEvent;
@@ -11,6 +13,10 @@ import com.google.android.gms.ads.*;
 import com.google.android.gms.ads.rewarded.*;
 import com.google.android.ump.*;
 import org.cocos2dx.lib.Cocos2dxActivity;
+import org.cocos2dx.lib.Cocos2dxHelper;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 import java.security.KeyFactory;
 import java.security.Signature;
 import java.security.spec.X509EncodedKeySpec;
@@ -34,8 +40,44 @@ public class GameActivity extends Cocos2dxActivity {
     private static native boolean deliverPurchase(int index, String token, int count);
     private static native boolean deliverVideo(long earnedAt);
 
-    @Override protected void onCreate(Bundle state) {
-        super.onCreate(state);
+    @Override protected void prepareGame() {
+        if (!BuildConfig.USE_OBB) {
+            startGame();
+            return;
+        }
+        TextView loading = new TextView(this);
+        loading.setGravity(Gravity.CENTER);
+        loading.setText("Checking game files…");
+        setContentView(loading);
+        final String name = "main." + BuildConfig.VERSION_CODE + "." + getPackageName() + ".obb";
+        new Thread(() -> {
+            try (InputStream info = getAssets().open("game-obb.properties")) {
+                File folder = getObbDir();
+                if (folder == null) throw new IOException("Storage unavailable");
+                File expansion = new File(folder, name);
+                GameExpansion.verify(expansion, info);
+                Cocos2dxHelper.setObbFile(expansion);
+                runOnUiThread(() -> {
+                    if (!isFinishing() && !isDestroyed()) startGame();
+                });
+            } catch (IOException | SecurityException failure) {
+                android.util.Log.e("IceQuest", "Cannot load " + name, failure);
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    new AlertDialog.Builder(this)
+                        .setTitle("Game files missing or damaged")
+                        .setMessage("Copy the matching game file to this location, then retry:\n\n" +
+                                    "Android/obb/" + getPackageName() + "/" + name)
+                        .setPositiveButton("Retry", (dialog, button) -> prepareGame())
+                        .setNegativeButton("Exit", (dialog, button) -> finish())
+                        .setCancelable(false).show();
+                });
+            }
+        }, "Check game files").start();
+    }
+
+    @Override protected void startGame() {
+        super.startGame();
         if (getGLSurfaceView() != null) {
             getGLSurfaceView().setOnGenericMotionListener((view, event) -> {
                 if (event.getActionMasked() != MotionEvent.ACTION_SCROLL ||

@@ -11,6 +11,7 @@ def adsApp = providers.gradleProperty('admobAppId').orElse('').get()
 def adsUnit = providers.gradleProperty('rewardedAdUnitId').orElse('').get()
 def storeKey = providers.gradleProperty('playBillingPublicKey').orElse('').get()
 def sampleApp = 'ca-app-pub-3940256099942544~3347511713'
+def embedded = providers.gradleProperty('embedGameAssets').isPresent()
 
 android {
     buildFeatures { buildConfig true }
@@ -27,6 +28,7 @@ android {
         targetSdk 28
         versionCode 27
         versionName '1.11.0'
+        buildConfigField 'boolean', 'USE_OBB', (!embedded).toString()
         manifestPlaceholders = [adsAppId: adsApp ?: sampleApp, gameLabel: 'Ice Adventure Quest 2021']
         buildConfigField 'String', 'BILLING_KEY', groovy.json.JsonOutput.toJson(storeKey)
         buildConfigField 'String', 'VIDEO_UNIT', groovy.json.JsonOutput.toJson(adsApp ? adsUnit : '')
@@ -56,7 +58,56 @@ android {
             version '3.22.1'
         }
     }
-    sourceSets.main.assets.srcDirs = ['src/main/assets', rootProject.file('Resources')]
+    if (embedded) sourceSets.main.assets.srcDir rootProject.file('Resources')
+}
+
+// Keep only the identity of the matching expansion in the signed APK. The
+// generated assets dependency also builds the OBB for Android Studio builds.
+abstract class WriteObbInfo extends DefaultTask {
+    @InputFile @PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract RegularFileProperty getArchive()
+    @OutputDirectory abstract DirectoryProperty getOutputDir()
+
+    @TaskAction void writeInfo() {
+        File obb = archive.get().asFile
+        def hash = java.security.MessageDigest.getInstance('SHA-256')
+        obb.withInputStream { input ->
+            byte[] buffer = new byte[262144]
+            int count
+            while ((count = input.read(buffer)) != -1) hash.update(buffer, 0, count)
+        }
+        outputDir.file('game-obb.properties').get().asFile.setText(
+            "name=${obb.name}\nsize=${obb.length()}\nsha256=${hash.digest().encodeHex()}\n", 'UTF-8')
+    }
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def cap = variant.name.capitalize()
+        // A file-only incremental change can leave a 100 MB hole in a signed
+        // APK. Changing the delivery mode must force a fresh packaging pass.
+        tasks.matching { it.name == "package${cap}" }.configureEach {
+            inputs.property('gameAssetDelivery', embedded ? 'embedded' : 'obb')
+        }
+        if (embedded) return
+        def filename = variant.applicationId.zip(variant.outputs.first().versionCode) { id, version ->
+            "main.${version}.${id}.obb".toString()
+        }
+        def obb = tasks.register("package${cap}Obb", Zip) {
+            from(rootProject.file('Resources'))
+            destinationDirectory.set(layout.buildDirectory.dir("outputs/obb/${variant.name}"))
+            archiveFileName.set(filename)
+            // Cocos reads media by file descriptor and offset into the archive.
+            entryCompression = ZipEntryCompression.STORED
+            preserveFileTimestamps = false
+            reproducibleFileOrder = true
+            duplicatesStrategy = DuplicatesStrategy.FAIL
+        }
+        def info = tasks.register("write${cap}ObbInfo", WriteObbInfo) {
+            archive.set(obb.flatMap { it.archiveFile })
+        }
+        variant.sources.assets.addGeneratedSourceDirectory(info) { it.outputDir }
+    }
 }
 dependencies {
     implementation project(':cocos-android')

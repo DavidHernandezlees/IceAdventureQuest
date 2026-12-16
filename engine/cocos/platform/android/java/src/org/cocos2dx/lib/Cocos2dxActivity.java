@@ -137,6 +137,15 @@ public abstract class Cocos2dxActivity extends Activity implements Cocos2dxHelpe
             return;
         }
 
+        prepareGame();
+    }
+
+    // An app may first verify external game data, then start on the UI thread.
+    protected void prepareGame() {
+        startGame();
+    }
+
+    protected void startGame() {
         this.hideVirtualButton();
 
         onLoadNativeLibraries();
@@ -166,6 +175,7 @@ public abstract class Cocos2dxActivity extends Activity implements Cocos2dxHelpe
 
         // Audio configuration
         this.setVolumeControlStream(AudioManager.STREAM_MUSIC);
+        resumeIfHasFocus();
     }
 
     //native method,call GLViewImpl::getGLContextAttrs() to get the OpenGL ES context attributions
@@ -200,6 +210,7 @@ public abstract class Cocos2dxActivity extends Activity implements Cocos2dxHelpe
     }
     
     private void resumeIfHasFocus() {
+        if (paused || mGLSurfaceView == null) return;
         //It is possible for the app to receive the onWindowsFocusChanged(true) event
         //even though it is locked or asleep
         boolean readyToPlay = !isDeviceLocked() && !isDeviceAsleep();
@@ -216,6 +227,7 @@ public abstract class Cocos2dxActivity extends Activity implements Cocos2dxHelpe
     	Log.d(TAG, "onPause()");
         paused = true;
         super.onPause();
+        if (mGLSurfaceView == null) return;
         if(gainAudioFocus)
             Cocos2dxAudioFocusManager.unregisterAudioFocusListener(this);
         Cocos2dxHelper.onPause();
