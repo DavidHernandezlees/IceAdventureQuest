@@ -22,7 +22,7 @@ void allowRotation(bool enabled) {
     (void)enabled;
 #endif
 }
-const char *styleKeys[] = {"roomPine","roomGlacier","roomEmber"};
+const char *styleKeys[] = {"roomPine","roomGlacier","roomEmber","roomLuxe"};
 const Color4F navy(.124f,.195f,.176f,1), teal(.197f,.355f,.30f,1);
 const Color4F paper(.965f,.949f,.910f,1), seafoam(.856f,.87f,.812f,1), white(1,.995f,.976f,1);
 const Color3B ink(41,57,51), muted(70,86,75);
@@ -154,7 +154,6 @@ void InteriorRoom::resize() {
 }
 void InteriorRoom::onExit() {
     allowRotation(false);
-    releasePlanBackground();
     releaseFrontRoom();
     interior::releaseFurniturePages(true);
     ui::Layout::onExit();
@@ -292,25 +291,26 @@ void InteriorRoom::releaseFrontRoom() {
         "interior/front/room"+std::to_string(frontBackground)+".webp");
     frontBackground=-1;
 }
-void InteriorRoom::drawFront() {
+void InteriorRoom::drawFront(int id,const ice::RoomDesign &design) {
     const float unit=scene->getScale()*interior::frontWidth/720;
     const Rect visible(-scene->getPositionX()/unit,-scene->getPositionY()/unit,
                        viewportRect.size.width/unit,viewportRect.size.height/unit);
-    interior::frontRoom(scene,roomId,draft.theme,draft.wallpaper,visible);
-    frontBackground=interior::backdropId(roomId);
-    if (selected>=0) {
+    interior::frontRoom(scene,id,design.theme,design.wallpaper,visible);
+    frontBackground=interior::backdropId(id);
+    if (!overview && selected>=0) {
         // A rug remains below other furniture. Dim just the shell in that case.
-        const bool rug=ice::furnishings[draft.pieces[selected].kind].placement=='r';
+        const bool rug=ice::furnishings[design.pieces[selected].kind].placement=='r';
         auto shade=DrawNode::create();
         scene->addChild(shade,rug?0:9000);
         shade->drawSolidRect(scenePoint(viewportRect.origin),
                              scenePoint({viewportRect.getMaxX(),viewportRect.getMaxY()}),
                              Color4F(.035f,.09f,.085f,.32f));
     }
-    for (int i=0;i<int(draft.pieces.size());++i) {
-        bool active=i==selected;
-        pieces.push_back(interior::frontPiece(scene,draft.pieces[i],roomId,active,
-                         !active || ice::canPlace(draft,i,roomId)));
+    for (int i=0;i<int(design.pieces.size());++i) {
+        bool active=!overview && i==selected;
+        auto node=interior::frontPiece(scene,design.pieces[i],id,active,
+                         !active || ice::canPlace(design,i,id));
+        if (!overview) pieces.push_back(node);
     }
 }
 namespace {
@@ -409,11 +409,6 @@ void InteriorRoom::enterPlan(bool openShop) {
     if (openShop) shop(false);
     else home();
 }
-void InteriorRoom::releasePlanBackground() {
-    if (planBackground.empty()) return;
-    Director::getInstance()->getTextureCache()->removeTextureForKey(planBackground);
-    planBackground.clear();
-}
 void InteriorRoom::drawPlan() {
     const auto size=safe.size;
     const float scale=std::min(1.22f,std::min(size.width/720,size.height/800));
@@ -422,30 +417,22 @@ void InteriorRoom::drawPlan() {
     top=size.height/scale-96;
     viewportRect=safe;
     const bool compact=top<1100;
-    const float r=std::min(size.width/scale*.342f,(top-(compact?278:530))*.50f);
+    // On wide phones flank the previews with the two actions so that the
+    // central furniture stays above the controls. In portrait stack them.
+    const float width=size.width/scale;
+    const bool flank=width>=1280 && compact;
+    // In portrait reserve the space up to the front edge of the starter rug
+    // for the controls, including the room name above the selected preview.
+    const float floorY=(scene->getPositionY()+210*scene->getScale()-safe.getMinY())/scale;
+    const float r=compact?(top+96)*.134f:
+        std::max(130.f,std::min(width*.286f,(floorY-370)*.5f));
     radius=r*scale;
-    spacing=radius*(size.width>size.height?2.16f:1.70f);
-    const float center=(top+110)*.5f;
+    spacing=std::max(radius*(flank?2.51f:compact?2.34f:2.11f),radius*1.66f+88*scale);
+    const float center=r+(flank?108:compact?194:285);
     rowY=safe.getMinY()+center*scale;
 
-    // Keep the lounge furniture in frame on a tall phone. Reuse the texture
-    // when swiping and release it when the orientation or view changes.
-    const bool wide=display.size.width>=display.size.height;
-    const char *path=wide ? "interior/plan-wide.webp" : "interior/plan-tall.webp";
-    if (planBackground!=path) {
-        releasePlanBackground();
-        planBackground=path;
-    }
-    auto lounge=Sprite::create(planBackground);
-    if (lounge) {
-        const auto art=lounge->getContentSize();
-        const float cover=std::max(display.size.width/art.width,display.size.height/art.height);
-        lounge->setScale(cover);
-        lounge->setPosition(display.getMidX(),display.getMidY());
-        addChild(lounge);
-    }
-    // Tone down the bright windows behind the title. Leave the seating brighter.
-    auto shade=LayerGradient::create(Color4B(17,22,44,82),Color4B(17,22,44,32));
+    // Preserve the fabric and wallpaper colours above the navigation.
+    auto shade=LayerGradient::create(Color4B(13,26,38,0),Color4B(13,26,38,65));
     shade->setContentSize(display.size);
     addChild(shade);
 
@@ -478,12 +465,12 @@ void InteriorRoom::drawPlan() {
             padlock(lock);
             // Portrait leaves just the edge of each adjacent preview visible.
             if (i==0 || spacing+.46f*radius<=size.width*.5f)
-                caption(lock,tr("level")+" "+std::to_string(ice::roomSpecs[id].clearLevel),
+                caption(lock,flank && i==0?clearLabel(id):tr("level")+" "+std::to_string(ice::roomSpecs[id].clearLevel),
                         31,0,-55,209)->enableOutline(blueEdge,3);
         }
     }
     movePlan(0);
-    const float dots=center-r-(compact?38:64);
+    const float dots=center-r-(compact?56:60);
     gameUI::panel(controls,227,dots-19,266,38,Color4F(.04f,.22f,.50f,.60f),19);
     for(int j=0;j<ice::houseRoomCount;++j) {
         const bool active=order[j]==focusRoom;
@@ -491,25 +478,27 @@ void InteriorRoom::drawPlan() {
         if(active) gameUI::panel(controls,x-13,dots-7,26,14,Color4F(1,.84f,.19f,1),7);
         else ellipse(controls,x,dots,6,6,white);
     }
-    const float title=center+r+(compact?42:80);
+    const float title=compact?center-r-4:center+r+52;
     caption(controls,tr(ice::roomSpecs[focusRoom].name),compact?44:55,360,title,552)
         ->enableOutline(blueEdge,4);
-    if (!compact) caption(controls,tr("roomSwipe"),28,360,dots-72,630)->enableOutline(blueEdge,3);
+    if (!compact) caption(controls,tr("roomSwipe"),28,360,dots-60,630)->enableOutline(blueEdge,3);
     for(int sign:{-1,1}) {
         const float x=360+sign*(r+48);
         chevron(controls,x,center,sign);
         targets.push_back({{x-43,center-46,86,92},[this,sign]{stepPlan(sign);},-1});
     }
-    const float y=compact?72:std::max(74.f,(dots-85)*.5f);
+    const float y=flank?88:compact?65:79;
     if (ice::roomUnlocked(focusRoom,mapLevel)) {
         for(bool shop:{false,true}) {
-            const float x=shop?530:190;
-            gameUI::picture(controls,shop?"btn_6.png":"btn_8.png",x,y,354,113);
-            caption(controls,tr(shop?"roomShop":"roomEnter"),34,x,y+5,280)
+            const float w=flank?std::min(324.f,width*.5f-368):324;
+            const float offset=flank?std::min(width*.5f-w*.5f-28,548.f):170.f;
+            const float x=360+(shop?offset:-offset);
+            gameUI::picture(controls,shop?"btn_6.png":"btn_8.png",x,y,w+30,113);
+            caption(controls,tr(shop?"roomShop":"roomEnter"),34,x,y+5,w-44)
                 ->enableOutline(shop?blueEdge:Color4B(28,112,5,255),3);
-            targets.push_back({{x-162,y-49,324,98},[this,shop]{enterPlan(shop);},-1});
+            targets.push_back({{x-w*.5f,y-49,w,98},[this,shop]{enterPlan(shop);},-1});
         }
-    } else {
+    } else if (!flank) {
         gameUI::picture(controls,"btn_8_gray.png",360,y,402,113);
         caption(controls,clearLabel(focusRoom),34,360,y+5,322)->enableOutline(Color4B(46,68,93,255),3);
     }
@@ -520,11 +509,11 @@ void InteriorRoom::header(bool compact) {
         auto cache=SpriteFrameCache::getInstance();
         cache->addSpriteFramesWithFile("images/img_new.plist");
         auto ribbon=Sprite::createWithSpriteFrameName("images/new/daily_Text.png");
-        ribbon->setScale(compact?.55f:.82f);
-        const float y=compact?top+34:top-91;
+        ribbon->setScale(compact?.51f:.76f);
+        const float y=compact?top+38:top-60;
         ribbon->setPosition(360,y);
         controls->addChild(ribbon);
-        caption(controls,tr("roomPlan"),compact?41:55,360,y+(compact?11:17),compact?235:345)
+        caption(controls,tr("roomPlan"),compact?38:52,360,y+(compact?10:16),compact?219:324)
             ->enableOutline(Color4B(196,25,47,255),3);
         chevron(controls,52-inset,top+44,-1);
         targets.push_back({{10-inset,top+3,84,83},back,-1});
@@ -619,21 +608,32 @@ void InteriorRoom::showNotice() {
 void InteriorRoom::render() {
     pieces.clear();targets.clear();scene=nullptr;removeAllChildren();
     scheduleOnce([](float){interior::releaseFurniturePages(false);},.18f,"trimFurniturePages");
-    if (overview || frontBackground!=interior::backdropId(roomId)) releaseFrontRoom();
+    if (frontBackground!=interior::backdropId(overview?int(ice::Lounge):roomId)) releaseFrontRoom();
     popupRect=Rect::ZERO;
     controls=Node::create();
     addChild(controls,3);
-    if (overview) {drawPlan();return;}
-    releasePlanBackground();
 
     // The room always fills the same viewport. The safe area constrains
     // controls only, so opening an editor never moves a piece under a finger.
     viewportRect=display;
-    const auto frame=interior::frontFrame(display.size.width,display.size.height);
+    auto frame=interior::frontFrame(display.size.width,display.size.height);
+    if (overview) {
+        // Put the seating above the carousel, within the existing shell.
+        const float half=display.size.height/(2*frame.scale);
+        const float extra=std::max(0.f,half-1040.f);
+        frame.cy=std::max(interior::shellCenterY-interior::shellHeight*.5f+half,
+                          625.f-.235f*half-.32f*extra);
+    }
     scene=Node::create();addChild(scene);
     scene->setScale(frame.scale);
     scene->setPosition(frame.left(display.size.width),frame.bottom(display.size.height));
-    drawFront();
+    if (overview) {
+        static const auto lounge=ice::planBackdrop();
+        drawFront(ice::Lounge,lounge);
+        drawPlan();
+        return;
+    }
+    drawFront(roomId,draft);
     switch (page) {
         case Room: roomControls(); break;
         case Catalog: popup(720,558); showCatalog(); break;
@@ -694,7 +694,12 @@ void InteriorRoom::shopCard(int kind,int style,Rect box) {
     targets.push_back({box,[this,kind,style]{choose(kind,style);},kind});
 }
 void InteriorRoom::showCatalog() {
-    const int total=recommended?int(related.size()):ice::decorSlots;
+    std::vector<int> items;
+    if (recommended) items=related;
+    else items.assign(ice::shelfOrder,ice::shelfOrder+ice::decorSlots);
+    if (finish==ice::luxeStyle)
+        items.erase(std::remove_if(items.begin(),items.end(),[](int k){return ice::luxeIndex(k)<0;}),items.end());
+    const int total=int(items.size());
     const int pages=std::max(1,(total+shelfSize-1)/shelfSize);
     caption(controls,tr("roomShop"),32,167,513,310,ink);
     if (!pieces.empty())
@@ -705,11 +710,16 @@ void InteriorRoom::showCatalog() {
     button({477,409,229,59},tr("roomWallpaper"),false,[this]{openPaper(saved().wallpaper);});
     for (int i=0;i<shelfSize && shelf*shelfSize+i<total;++i) {
         const int n=shelf*shelfSize+i;
-        shopCard(recommended?related[n]:ice::shelfOrder[n],finish,{14.f+(i%4)*175,257.f-(i/4)*144,166,137});
+        shopCard(items[n],finish,{14.f+(i%4)*175,257.f-(i/4)*144,166,137});
     }
     button({14,22,67,68},"<",false,pages>1?std::function<void()>([this,pages]{shelf=(shelf+pages-1)%pages;render();}):nullptr);
-    for (int style=0;style<ice::decorStyles;++style)
-        button({94.f+style*138,22,130,68},tr(styleKeys[style]),style==finish,[this,style]{finish=style;render();});
+    const int finishes=std::any_of(items.begin(),items.end(),[](int k){return ice::luxeIndex(k)>=0;})?
+        ice::decorStyles:ice::luxeStyle;
+    for (int style=0;style<finishes;++style)
+        button({94.f+style*106,22,100,68},tr(styleKeys[style]),style==finish,[this,style] {
+            if (style==ice::luxeStyle || finish==ice::luxeStyle) shelf=0;
+            finish=style;render();
+        });
     caption(controls,std::to_string(shelf+1)+" / "+std::to_string(pages),24,569,56,109,ink);
     button({639,22,67,68},">",false,pages>1?std::function<void()>([this,pages]{shelf=(shelf+1)%pages;render();}):nullptr);
 }
@@ -732,11 +742,11 @@ void InteriorRoom::openPaper(int pattern) {
     render();
 }
 void InteriorRoom::paperRow(float y) {
-    const char *names[]={"paperOriginal","paperSage","paperDune","paperBlue","paperRose"};
+    const char *names[]={"paperOriginal","paperSage","paperDune","paperBlue","paperRose","paperSilk"};
     const bool compact=page==Paper;
     for(int i=0;i<ice::wallpaperCount;++i) {
-        const float x=compact?20+118*i:14+140*i;
-        const float w=compact?108:132,h=compact?112:150;
+        const float x=compact?20+98*i:14+116*i;
+        const float w=compact?90:110,h=compact?112:150;
         Rect box(x,y,w,h);
         card(controls,box,draft.wallpaper==i);
         interior::wallpaperSample(controls,i,{x+9,y+39,w-18,h-49});
@@ -763,7 +773,7 @@ void InteriorRoom::showRooms() {
         targets.push_back({box,[this,i]{previewRoom(i,preset);},-1});
     }
     if (preset) {
-        for (int i=0;i<ice::decorStyles;++i) {
+        for (int i=0;i<ice::luxeStyle;++i) {
             button({20.f+i*197,88,186,53},tr(styleKeys[i]),collection==i,[this,i] {
                 collection=i;
                 previewRoom(draft.theme,true);
@@ -808,18 +818,20 @@ void InteriorRoom::showEditor() {
             });
         } else caption(controls,tr("roomDrag"),23,250,119,453,muted);
     } else {
-        for (int i=0;i<ice::decorStyles;++i) {
-            const float x=18+158*i;
-            const Rect box(x,90,148,128);
+        const int count=ice::finishCount(p.kind);
+        const float step=474.f/count;
+        for (int i=0;i<count;++i) {
+            const float x=18+step*i;
+            const Rect box(x,90,step-10,128);
             card(controls,box,p.style==i);
-            interior::thumbnail(controls,p.kind,i,{x+9,143,130,66});
-            caption(controls,tr(styleKeys[i]),23,x+74,131,135,ink);
+            interior::thumbnail(controls,p.kind,i,{x+9,143,step-28,66});
+            caption(controls,tr(styleKeys[i]),23,box.getMidX(),131,step-22,ink);
             std::string status;
             if (!fresh && saved().pieces[selected].style==i) status=tr("roomInUse");
             else if (wallet.ownsDecor(p.kind,i)) status=tr("owned");
             else if (mapLevel<ice::decorUnlocks[i]) status=tr("level")+" "+std::to_string(ice::decorUnlocks[i]);
             else status=std::to_string(ice::decorPrice(p.kind,i))+" "+tr("coins");
-            caption(controls,status,19,x+74,108,135,muted);
+            caption(controls,status,19,box.getMidX(),108,step-22,muted);
             targets.push_back({box,[this,i]{draft.pieces[selected].style=i;render();},-1});
         }
     }

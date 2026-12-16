@@ -435,6 +435,41 @@ int main() {
         }
     }
     {
+        // Every visible upgrade in the background can be applied individually
+        // to the original starter layout, using coins earned through play.
+        ice::Rewards player;
+        const auto initial=player.encode(1);
+        const auto lounge=ice::planBackdrop();
+        auto layout=player.room(ice::Lounge);
+        assert(player.encode(1)==initial && layout==ice::villageLounge());
+        assert(lounge.wallpaper==ice::gildedSilk && lounge.pieces.size()==layout.pieces.size());
+        const int total=player.roomPrice(lounge,1);
+        assert(total==1280 && !player.applyRoom(lounge,1,total,ice::Lounge));
+        assert(player.encode(1)==initial);
+        for (int day=1;day<=4;++day) assert(player.claim(day));
+        const int coins=player.gold;
+        layout.wallpaper=lounge.wallpaper;
+        assert(player.applyRoom(layout,1,0,ice::Lounge));
+        std::set<int> paid;
+        for (int i=0;i<int(layout.pieces.size());++i) {
+            auto &piece=layout.pieces[i];
+            assert(ice::canPlace(lounge,i,ice::Lounge));
+            if (ice::luxeIndex(piece.kind)<0) continue;
+            piece.style=ice::luxeStyle;
+            const bool first=paid.insert(piece.kind).second;
+            assert(player.applyRoom(layout,1,first?160:0,ice::Lounge));
+            assert(player.ownsDecor(piece.kind,ice::luxeStyle));
+        }
+        assert(paid.size()==8 && player.gold==coins-total);
+        assert(layout==lounge && player.roomPrice(lounge,1)==0);
+        ice::Rewards reload;
+        assert(reload.decode(player.encode(2),revision) && reload.room(ice::Lounge)==lounge);
+        assert(reload.room(ice::Bedroom)==ice::Rewards().room(ice::Bedroom));
+        auto invalid=ice::chalet();
+        invalid.pieces[0].style=ice::luxeStyle;
+        assert(!invalid.pieces[0].valid() && player.roomPrice(invalid,1)<0);
+    }
+    {
         ice::Rewards shop;
         auto initial=shop.encode(1);
         assert(initial.find("[8,")==0);

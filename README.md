@@ -51,7 +51,7 @@ Open the map from the pause menu or from the title after clearing level 1. The m
 
 ### Pet Home 1.11.0
 
-Select **Pet home** above Pets on the campaign map. The House Plan shows each room’s saved furniture in a circle against a photograph of a furnished living room. Rotating the phone shows a second view of the same interior. A gold rim marks the selected room. Swipe horizontally or tap the arrows to center a room. Tap the center or **Enter room** to open it. The lounge opens first. Each padlock shows the level to clear.
+Select **Pet home** above Pets on the campaign map. The House Plan shows each room’s saved furniture in a circle over a front view of the starter Lounge with Luxe furniture and Gold silk wallpaper. The backdrop stays separate from your saved rooms. A gold rim marks the selected room. Swipe horizontally or tap the arrows to center a room. Tap the center or **Enter room** to open it. The lounge opens first. Each padlock shows the level to clear.
 
 | Room | Opens after | Starter furniture |
 | --- | --- | --- |
@@ -71,9 +71,11 @@ Tap a piece to highlight its outline and open a small popup next to it. Tap a fi
 
 Tap a different piece to switch directly to it. Tap empty space, the close button or Android Back to dismiss the popup and discard an unconfirmed preview. Turning the phone keeps the selection and preview, repositions the popup and cancels any unfinished drag. Leaving Pet Home restores portrait mode.
 
-Tap an empty wall or floor to see four suggestions and five wall finishes. **Wallpaper** lets you preview four free patterns or return to the original wall. **Room styles** lets you keep your layout or preview a furnished one. Opening a popup leaves the camera in place.
+Tap an empty wall or floor to see four suggestions and six wall finishes. **Wallpaper** lets you preview five free patterns or return to the original wall. **Room styles** lets you keep your layout or preview a furnished one. Opening a popup leaves the camera in place.
 
 The **Furniture shop** has 48 pieces. Browse **All furniture** or choose **Recommended** for suggestions based on the room or the last spot you tapped. Pick a finish to see prices, ownership and level requirements. Peach is free. Berry becomes available at map level 5. Previewing a piece costs nothing. **Buy & use** spends coins once for that piece and finish, then unlocks it across the house. Undoing placement keeps the purchase.
+
+To recreate the House Plan backdrop, keep the starter Lounge layout. Choose **Gold silk** in **Wallpaper** and use **Luxe** on the sofa, both reading chairs, wool rug, stone table, lamp, both olive trees, print and fireplace. The eight finishes cost 160 coins each, or 1,280 coins in total. You can earn these coins through play. Applying a finish to a second copy is free.
 
 Tap a card to preview a piece or drag it into the room. Move it up the floor to place it farther away, or down to bring it closer. Rugs fit under furniture. Drag artwork onto the back or side walls. A red highlight indicates a blocked position. Drop outside the picture to cancel. Each room holds up to 24 pieces.
 
@@ -161,9 +163,5 @@ ctest --test-dir build-rules -C Release --output-on-failure
 ```
 
 The original-campaign test checks the opening tutorial swap, scoring, duplicate goal order, last-turn and timed outcomes, obstacle hits, drops, layered floors, portals and the victory bonus. It runs two seeded attempts per enabled definition through a win or loss. The custom-campaign test runs six attempts per stage. The tests exercise game rules independently of the graphical client. To check a generated APK against every file in the project resource tree, run `python tests/check_resource_apk.py proj.android/app/build/outputs/apk/debug/app-debug.apk` from the project root. Windows desktop execution still requires testing on Windows.
-
-## Credits
-
-The House Plan uses two photographs by [Michael Brown](https://unsplash.com/@vettexan) under the [Unsplash License](https://unsplash.com/license). The game bundles the [landscape view](https://unsplash.com/photos/3W85U2tSxnY) as `Resources/interior/plan-wide.webp` and the [portrait view](https://unsplash.com/photos/FKOBTsfL4CY) as `Resources/interior/plan-tall.webp` for offline play.
 
 Bundled engine and component notices are in `engine/licenses/`.

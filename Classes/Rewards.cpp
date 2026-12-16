@@ -16,7 +16,7 @@ const std::array<int, 8> productGold{{100000,40000,20000,6000,2800,500,500,2800}
 const std::array<int, 2> bundleBoosters{{1,5}};
 
 bool Rewards::ownsDecor(int slot, int style) const {
-    return slot >= 0 && slot < decorSlots && style >= 0 && style < decorStyles &&
+    return slot >= 0 && slot < decorSlots && style >= 0 && style < finishCount(slot) &&
            (decorOwned[slot] & (1 << style)) != 0;
 }
 
@@ -280,7 +280,7 @@ bool Rewards::decode(const std::string &json, unsigned &revision) {
             const auto &item = room[slot];
             if (!item.IsArray() || item.Size()!=2 || !item[0u].IsUint() || !item[1].IsUint()) return false;
             const auto mask = item[0u].GetUint(), style = item[1].GetUint();
-            if (!(mask & 1u) || mask >= (1u << decorStyles) || style >= decorStyles ||
+            if (!(mask & 1u) || mask >= (1u << finishCount(slot)) || style >= unsigned(finishCount(slot)) ||
                 !(mask & (1u << style))) return false;
             r.decorOwned[slot] = static_cast<int>(mask);
             r.design.pieces[slot].style = static_cast<int>(style);
@@ -294,7 +294,7 @@ bool Rewards::decode(const std::string &json, unsigned &revision) {
         if (masks.Size()!=slots) return false;
         for (unsigned slot=0; slot<slots; ++slot) {
             const auto &m = masks[slot];
-            if (!m.IsUint() || !(m.GetUint() & 1u) || m.GetUint() >= (1u << decorStyles)) return false;
+            if (!m.IsUint() || !(m.GetUint() & 1u) || m.GetUint() >= (1u << finishCount(slot))) return false;
             r.decorOwned[slot]=static_cast<int>(m.GetUint());
         }
         auto readRoom = [&](const rapidjson::Value &layout, int index) {

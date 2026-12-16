@@ -12,6 +12,15 @@ namespace interior {
 namespace {
 #include "InteriorSprites.inc"
 #include "PortraitModels.inc"
+struct FrontTile {
+    int page,x,y,width,height,dx,dy,pixelsPerMetre;
+};
+#include "LuxeSprites.inc"
+static_assert(sizeof(luxeTiles)/sizeof(*luxeTiles)==8,"Incomplete Luxe artwork");
+Sprite *luxeSprite(const FrontTile &tile) {
+    return Sprite::create("interior/front/luxe"+std::to_string(tile.page)+".webp",
+                          Rect(tile.x,tile.y,tile.width,tile.height));
+}
 constexpr float tileMetres=3.36f;
 bool builtInModel(int kind) {
     const auto &f=ice::furnishings[kind];
@@ -20,6 +29,12 @@ bool builtInModel(int kind) {
 }
 Sprite *model(int kind,int style,Vec2 &offset,float &pixels) {
     const auto &f=ice::furnishings[kind];
+    if(style==ice::luxeStyle) {
+        const auto &tile=luxeTiles[ice::luxeIndex(kind)][4];
+        pixels=tile.pixelsPerMetre*tileMetres;
+        offset={float(tile.dx),float(tile.dy)};
+        return luxeSprite(tile);
+    }
     if(builtInModel(kind)) {
         pixels=512;
         int n=kind-ice::Cloud;
@@ -36,7 +51,7 @@ Sprite *model(int kind,int style,Vec2 &offset,float &pixels) {
         Rect((f.art%4)*pixels+r[0],(f.art/4)*pixels+r[1],r[2],r[3]));
 }
 Color3B finishColor(int kind,int style) {
-    if(ice::furnishings[kind].art>=0 || style==0) return Color3B::WHITE;
+    if(ice::furnishings[kind].art>=0 || style==0 || style==ice::luxeStyle) return Color3B::WHITE;
     return style==1?Color3B(189,245,226):Color3B(251,203,232);
 }
 int depth(const ice::PlacedItem &p) {
@@ -49,9 +64,6 @@ Vec2 position(const ice::PlacedItem &p,int id) {
 }
 }
 namespace {
-struct FrontTile {
-    int page,x,y,width,height,dx,dy,pixelsPerMetre;
-};
 #include "FrontSprites.inc"
 static_assert(sizeof(frontTiles)/sizeof(*frontTiles)==ice::Hearth+1,"Incomplete front camera artwork");
 int frontModel(int kind) {
@@ -116,16 +128,23 @@ void releaseFurniturePages(bool all) {
     // A page can be shared by many pieces. Keep live orientations cached
     // and trim unused pages once the previous frame's sprites are released.
     auto cache=Director::getInstance()->getTextureCache();
+    auto trim=[&](const std::string &prefix,int pages) {
+        for(int i=0;i<pages;++i) {
+            const auto path="interior/front/"+prefix+std::to_string(i)+".webp";
+            auto texture=cache->getTextureForKey(path);
+            if (texture && (all || texture->getReferenceCount()==1)) cache->removeTextureForKey(path);
+        }
+    };
     for(int set=0;set<2;++set) {
         int pages=0;
         for(int k=set?int(ice::Cloud):0;k<=(set?int(ice::Hearth):ice::Cloud-1);++k)
             for(const auto &tile:frontTiles[k]) pages=std::max(pages,tile.page+1);
-        for(int i=0;i<pages;++i) {
-            const std::string path=std::string("interior/front/")+(set?"home":"toys")+std::to_string(i)+".webp";
-            auto texture=cache->getTextureForKey(path);
-            if (texture && (all || texture->getReferenceCount()==1)) cache->removeTextureForKey(path);
-        }
+        trim(set?"home":"toys",pages);
     }
+    int pages=0;
+    for(const auto &model:luxeTiles)
+        for(const auto &tile:model) pages=std::max(pages,tile.page+1);
+    trim("luxe",pages);
 }
 int backdropId(int id) {
     // Playhouse Studio also supports rooms without a dedicated backdrop.
@@ -171,8 +190,9 @@ Node *frontPiece(Node *parent,const ice::PlacedItem &p,int id,bool selected,bool
     const float unit=point.unit*p.scale/100.f;
     if (modelId>=0 && modelId<=ice::Hearth) {
         const int facingIndex=facing.mirrored?(4-facing.rotation())%4:facing.rotation();
-        const auto &tile=frontTiles[modelId][facingIndex];
-        sprite=frontSprite(modelId,tile);
+        const bool luxe=p.style==ice::luxeStyle;
+        const auto &tile=luxe?luxeTiles[ice::luxeIndex(p.kind)][facingIndex]:frontTiles[modelId][facingIndex];
+        sprite=luxe?luxeSprite(tile):frontSprite(modelId,tile);
         if (!sprite) return node;
         const float sx=unit/tile.pixelsPerMetre;
         // Floor mats recede faster in the foreground than upright furniture.
@@ -227,13 +247,14 @@ void thumbnail(Node *parent,int kind,int style,Rect box) {
     if(kind<0 || kind>=ice::decorSlots) return;
     float pixels;Vec2 offset;
     const int id=frontModel(kind);
-    auto sprite=id>=0 && id<=ice::Hearth?
+    const bool catalog=style!=ice::luxeStyle && id>=0 && id<=ice::Hearth;
+    auto sprite=style==ice::luxeStyle?luxeSprite(luxeTiles[ice::luxeIndex(kind)][0]):catalog?
         Sprite::create("interior/front/catalog.webp",Rect((id%8)*192,(id/8)*160,192,160)):
         model(kind,style,offset,pixels);
     if (!sprite) return;
     sprite->setColor(frontColor(kind,style));
     auto size=sprite->getContentSize();
-    if(id>=0 && id<=ice::Hearth) {
+    if(catalog) {
         const auto &tile=frontTiles[id][0];
         const float factor=std::min(184.f/tile.width,152.f/tile.height);
         size=Size(tile.width*factor,tile.height*factor);

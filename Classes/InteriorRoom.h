@@ -35,7 +35,6 @@ private:
     void togglePlan();
     void showCatalog();
     void drawPlan();
-    void releasePlanBackground();
     void movePlan(float offset);
     void stepPlan(int step);
     void enterPlan(bool openShop);
@@ -44,7 +43,7 @@ private:
     void popup(float w,float h);
     void closeButton(float x,float y);
     void showNotice();
-    void drawFront();
+    void drawFront(int id,const ice::RoomDesign &design);
     void releaseFrontRoom();
     cocos2d::Vec2 scenePoint(cocos2d::Vec2 point) const;
     void lift(cocos2d::Touch *touch,bool cancelled);
@@ -95,7 +94,6 @@ private:
     cocos2d::Node *scene=nullptr;
     std::vector<cocos2d::Node *> pieces;
     std::vector<Target> targets;
-    std::string planBackground;
     int frontBackground=-1;
     int finger=-1, second=-1, pressed=-1, grabbed=-1;
     bool gesture=false;
