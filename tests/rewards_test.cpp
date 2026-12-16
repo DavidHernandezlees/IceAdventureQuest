@@ -1,5 +1,7 @@
 #include "Rewards.h"
 #include "RoomProjection.h"
+#include "InteriorLayout.h"
+#include "InteriorShop.h"
 #include "Puzzle.h"
 #include "OriginalLevel.h"
 #include <cassert>
@@ -348,6 +350,73 @@ int main() {
         interior::placeFront(chair,870,interior::horizon,id);
         auto far=ice::roomPosition(chair,id);
         assert(near.x<0 && far.x>0 && near.y<far.y && chair.valid());
+    }
+    // Phone and tablet rotations leave an unobstructed, aspect-correct room
+    // and the complete control surface inside the safe area.
+    for (auto size:{ice::PlanPoint{720,1440},ice::PlanPoint{720,1180},
+                   ice::PlanPoint{1600,800},ice::PlanPoint{1066,800},ice::PlanPoint{1720,755}}) {
+        for(float drawer:{96.f,460.f,470.f,558.f}) {
+            auto l=interior::layout(size.x,size.y,drawer);
+            assert(l.wide==(size.x>size.y));
+            assert(l.panelX>=-.001f && l.panelX+720*l.panelScale<=size.x+.001f);
+            assert(l.headerY>drawer);
+            assert(l.roomHeight>0 && l.roomWidth>0 && l.roomY+l.roomHeight<=size.y+.001f);
+            if (l.wide) assert(l.roomWidth<=l.panelX+.001f && l.roomY==0);
+            else assert(l.roomY>=drawer*l.panelScale-.001f);
+            auto fit=interior::frontFrame(l.roomWidth,l.roomHeight);
+            assert(fit.left(l.roomWidth)>=-.001f && fit.bottom(l.roomHeight)>=-.001f);
+        }
+    }
+    assert(interior::suggestions(ice::Kitchen,-1,false)[0]==ice::Island);
+    assert(interior::suggestions(ice::Study,-1,false)[0]==ice::Work);
+    assert(interior::suggestions(ice::Lounge,ice::Cloud,false)[0]==ice::Travertine);
+    for(int id=0;id<ice::houseRoomCount;++id) {
+        assert(interior::wallTap(768,830,id) && !interior::wallTap(768,120,id));
+        assert(interior::suggestions(id,-1,true)[0]==ice::Print);
+        for(int kind=-1;kind<ice::decorSlots;++kind) {
+            auto picks=interior::suggestions(id,kind,false);
+            assert(picks.size()>=4);
+            std::set<int> unique;
+            for(int k:picks) assert(k!=kind && k>=0 && k<ice::decorSlots && unique.insert(k).second);
+        }
+    }
+    {
+        ice::Rewards shop;
+        auto initial=shop.encode(1);
+        assert(initial.find("[8,")==0);
+        auto design=shop.room(ice::Bedroom);
+        design.wallpaper=3;
+        int coins=shop.gold;
+        assert(!shop.applyRoom(design,10,0,ice::Bedroom));
+        assert(shop.applyRoom(design,11,0,ice::Bedroom));
+        assert(shop.gold==coins && shop.room(ice::Lounge).wallpaper==0);
+        auto updated=shop.encode(2);
+        assert(updated.find("[9,")==0);
+        ice::Rewards reload;
+        assert(reload.decode(updated,revision) && reload.room(ice::Bedroom)==design);
+        assert(reload.decode(initial,revision) && reload.room(ice::Bedroom).wallpaper==0);
+        design.wallpaper=ice::wallpaperCount;
+        assert(!shop.applyRoom(design,11,0,ice::Bedroom));
+        auto bad=updated;
+        auto start=bad.find("[1,3,[");
+        assert(start!=std::string::npos);
+        bad[start+3]='9';
+        assert(!reload.decode(bad,revision) && reload.encode(1)==initial);
+        for (int kind=0;kind<ice::decorSlots;++kind) {
+            ice::Rewards buyer;
+            ice::RoomDesign order;
+            order.pieces.emplace_back(kind,360,112,100,1);
+            order.pieces.back().constrain();
+            int price=ice::decorPrice(kind,1);
+            int before=buyer.gold;
+            assert(!buyer.applyRoom(order,1,price+1));
+            assert(buyer.gold==before && !buyer.ownsDecor(kind,1));
+            if (price>before) continue;
+            assert(buyer.applyRoom(order,1,price));
+            assert(buyer.ownsDecor(kind,1) && buyer.gold==before-price);
+            assert(!buyer.applyRoom(order,1,price) || price==0);
+            assert(buyer.applyRoom(order,1,0) && buyer.gold==before-price);
+        }
     }
     // The 1.10.0 starter is refreshed independently in each room.
     std::ifstream previous("tests/fixtures/stock-1.10.0.json");

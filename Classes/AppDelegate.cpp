@@ -1,4 +1,5 @@
 #include "AppDelegate.h"
+#include "InteriorLayout.h"
 #include "MainMenuScene.h"
 #include "RewardStore.h"
 #include "LoadingScene.h"
@@ -33,6 +34,19 @@ bool AppDelegate::applicationDidFinishLaunching() {
     market::refreshStore();
     return true;
 }
+#if CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID
+// Cocos2dxRenderer delivers surface sizes on the GL thread. A rotation need
+// not create a new GL context, so nativeInit alone misses these changes.
+void AppDelegate::applicationScreenSizeChanged(int width,int height) {
+    auto director=Director::getInstance();
+    auto view=director->getOpenGLView();
+    if (!view || width<=0 || height<=0) return;
+    view->setFrameSize(width,height);
+    EventCustom resize(interior::surfaceChanged);
+    director->getEventDispatcher()->dispatchEvent(&resize);
+    if (!resize.isStopped()) view->setDesignResolutionSize(720,1280,ResolutionPolicy::SHOW_ALL);
+}
+#endif
 void AppDelegate::applicationDidEnterBackground() {
     Director::getInstance()->stopAnimation();
     Audio::pauseAll();

@@ -65,15 +65,17 @@ Select **Pet home** above Pets on the campaign map. The selected penguin wears i
 
 Complete the listed level to open its room. Existing campaign wins count. No purchase is required. The house uses the next playable campaign level already stored by the game. Replays and losses cannot advance it. The separate Pets button still has its own level requirement.
 
-On the **House plan**, tap an open room to enter. **Next room** skips locked rooms. Choose **House plan** to return. The camera stays at 100% with no pinch, wheel, zoom buttons or view switch.
+On the **House plan**, tap an open room to enter. **Next room** skips locked rooms. On Android, turn the phone to move the controls from below the room to the right side. The room and furniture stay upright at a fixed 100% front view. Turning the phone keeps the selected item and any preview. It cancels an unfinished drag. Leaving Pet Home restores portrait mode.
 
-Open **Furniture** to drag a piece into the room. Move it up the floor to place it farther away, or down to bring it closer. Drag artwork onto the back or side walls. A red highlight indicates a blocked position. Drop outside the picture to cancel. **Done** closes the drawer.
+Tap a wall, an empty floor area or a piece of furniture to see four suggestions and five wall finishes. Tap **Edit** beside the item's name to move, turn, flip, resize, copy or put away that piece. The percentage in the editor changes only the selected piece. **Wallpaper** lets you preview four free patterns or return to the original wall. **Apply finish** saves the choice in that room without moving the furniture.
 
-**All furniture** contains 24 modern pieces and 24 original items. Each room holds up to 24 pieces. Tap a piece to rotate, flip, resize or put it away. The percentage in this editor changes the size of that piece only. Rugs can go under furniture. Peach is free. Buying a Mint or Berry finish unlocks it across the house. Berry becomes available at map level 5.
+The **Furniture shop** has 48 pieces. Browse **All furniture** or choose **Recommended** for suggestions based on the room or the last spot you tapped. Pick a finish to see prices, ownership and level requirements. Peach is free. Berry becomes available at map level 5. Previewing a piece costs nothing. **Buy & use** spends coins once for that piece and finish, then unlocks it across the house. Undoing placement keeps the purchase.
 
-The front camera cuts away the near wall and objects within 0.91 m of it. Choose **Furniture** → **In room** and use **Next** to reach hidden pieces. Items outside the frame appear as translucent previews while selected. Drag one into the room to move it.
+Tap a card to preview a piece or drag it into the room. Move it up the floor to place it farther away, or down to bring it closer. Rugs fit under furniture. Drag artwork onto the back or side walls. A red highlight indicates a blocked position. Drop outside the picture to cancel. Each room holds up to 24 pieces.
 
-In **Room styles**, choose **Keep my layout** to change only the finish. **Furnished layout** stages the selected room again. Review the preview before replacing your layout. The first four save IDs still represent the lounge, bedroom, kitchen and study. Unedited 1.9.9 and 1.10.0 layouts receive the new furniture. Customized layouts retain their pieces, finishes and saved coordinates, although changing the dimensions can move their physical positions.
+The front camera cuts away the near wall and objects within 0.91 m of it. Choose **In room** in the shop and use **Next** to reach hidden pieces. Items outside the frame appear as translucent previews while selected. Drag one into the room to move it.
+
+In **Room styles**, choose **Keep my layout** to change only the finish. **Furnished layout** stages the selected room again. Both keep your wallpaper. Review the preview before replacing your layout. The first four save IDs still represent the lounge, bedroom, kitchen and study. Unedited 1.9.9 and 1.10.0 layouts receive the new furniture. Customized layouts retain their pieces, finishes and saved coordinates, although changing the dimensions can move their physical positions.
 
 Maintainers can add rooms, import furniture and set finish prices in the offline desktop editor. Open `edit-house.cmd` in the project folder. [Playhouse Studio guide](tools/house/README.md).
 

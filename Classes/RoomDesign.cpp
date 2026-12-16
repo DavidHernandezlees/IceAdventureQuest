@@ -33,7 +33,7 @@ bool PlacedItem::valid() const {
     return bounded==*this;
 }
 bool RoomDesign::operator==(const RoomDesign &other) const {
-    return theme==other.theme && pieces==other.pieces;
+    return theme==other.theme && wallpaper==other.wallpaper && pieces==other.pieces;
 }
 RoomDesign chalet() {
     RoomDesign d;

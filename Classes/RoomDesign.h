@@ -9,7 +9,7 @@ enum FurnitureKind { Chair, Rug, Lamp, Art, Sofa, Bed, Fire, Books, Wardrobe,
             Dresser, Table, Desk, Stool, Plant, Clock, Mirror, SledBench, CrystalLamp, PenguinPlush, GiftChest,
             SkiRack, CocoaCart, SnowFir, CanvasTent, builtinFurnitureCount };
 constexpr int decorStyles=3, themeCount=5, roomCapacity=24;
-constexpr int roomSize=720;
+constexpr int roomSize=720, wallpaperCount=5;
 struct Footprint { float width, depth, height; };
 struct Furnishing {
     const char *name;
@@ -64,7 +64,7 @@ struct PlacedItem {
     bool operator==(const PlacedItem &p) const;
 };
 struct RoomDesign {
-    int theme=0;
+    int theme=0, wallpaper=0;
     std::vector<PlacedItem> pieces;
     RoomDesign() = default;
     RoomDesign(int theme, std::initializer_list<PlacedItem> items)

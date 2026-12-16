@@ -1,6 +1,7 @@
 package com.iceadventurequest.game;
 
 import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
 import android.os.Bundle;
 import android.util.Base64;
 import android.view.InputDevice;
@@ -64,6 +65,18 @@ public class GameActivity extends Cocos2dxActivity {
         if (billing != null) billing.endConnection();
         super.onDestroy();
     }
+    // The campaign stays portrait. Only Pet Home follows the device sensor.
+    public static void setPetHomeRotation(boolean enabled) {
+        GameActivity a = active;
+        if (a == null) return;
+        a.runOnUiThread(() -> {
+            if (!a.alive()) return;
+            int orientation = enabled ? ActivityInfo.SCREEN_ORIENTATION_SENSOR
+                                      : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
+            if (a.getRequestedOrientation() != orientation) a.setRequestedOrientation(orientation);
+        });
+    }
+
     public static void refreshStore() {
         GameActivity a = active;
         if (a != null) a.runOnUiThread(() -> {

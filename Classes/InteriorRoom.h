@@ -1,5 +1,6 @@
 #pragma once
 #include "RoomProjection.h"
+#include "InteriorLayout.h"
 #include "base/CCRefPtr.h"
 #include "platform/CCGLView.h"
 #include "ui/UILayout.h"
@@ -12,19 +13,28 @@ public:
     bool goBack();
     void onExit() override;
 private:
-    enum Page { Catalog, Editor, Rooms, Inventory };
+    enum Page { Catalog, Editor, Rooms, Ideas, Paper };
     struct Target {
         cocos2d::Rect box;
         std::function<void()> tap;
         int kind; // Only catalog tiles can be dragged into the scene.
     };
+    void resize();
     void render();
+    void shop(bool recommended);
+    void suggest(cocos2d::Vec2 point,int hit);
+    void showIdeas();
+    void showPaper();
+    void paperRow(float y);
+    void openPaper(int pattern);
+    void shopCard(int kind,int style,cocos2d::Rect box);
+    void choose(int kind,int style);
+    bool previewing() const {return page==Paper || page==Rooms;}
+    cocos2d::Vec2 controlPoint(cocos2d::Vec2 point) const;
     const ice::RoomDesign &saved() const;
     void showResident();
     void togglePlan();
     void showCatalog();
-    void catalogTile(int index,cocos2d::Rect bounds,bool full);
-    void showInventory();
     bool expanded() const {return drawer || page!=Catalog;}
     void drawPlan();
     void drawFront();
@@ -49,7 +59,13 @@ private:
     void end(cocos2d::Vec2 point,bool cancelled);
     bool pendingStyle() const;
 
-    int mapLevel=1, shelf=0, inventoryPage=0, selected=-1;
+    int mapLevel=1, shelf=0, selected=-1, finish=0;
+    int relatedPiece=-1;
+    bool recommended=false,wall=false;
+    cocos2d::Vec2 suggestionPoint;
+    std::vector<int> related;
+    interior::Layout layout{};
+    cocos2d::Node *controls=nullptr;
     Page page=Catalog;
     bool preset=false;
     int collection=0;
@@ -59,7 +75,7 @@ private:
     int roomId=0, touchedRoom=-1;
     bool overview=true, drawer=false;
     float floorY=0,top=0;
-    cocos2d::Rect viewportRect,display;
+    cocos2d::Rect viewportRect,display,safe;
     cocos2d::Size previousSize;
     ResolutionPolicy previousPolicy=ResolutionPolicy::SHOW_ALL;
 

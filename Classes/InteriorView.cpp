@@ -1,4 +1,5 @@
 #include "InteriorView.h"
+#include "InteriorWallpaper.h"
 #include "HouseShell.h"
 #include <algorithm>
 #include <cmath>
@@ -84,7 +85,7 @@ int backdropId(int id) {
     // Playhouse Studio also supports rooms without a dedicated backdrop.
     return id>ice::Dining?int(ice::Lounge):id;
 }
-void frontRoom(Node *parent,int id,int theme) {
+void frontRoom(Node *parent,int id,int theme,int wallpaper) {
     const auto path="interior/front/room"+std::to_string(backdropId(id))+".webp";
     auto shell=Sprite::create(path);
     if (!shell) return;
@@ -94,6 +95,13 @@ void frontRoom(Node *parent,int id,int theme) {
         shell->setColor(finishes[theme]);
     }
     parent->addChild(shell,-1);
+    paper::install(parent,backdropId(id),wallpaper);
+}
+void wallpaperSample(Node *parent,int pattern,Rect box) {
+    auto drawing=DrawNode::create();
+    drawing->setPosition(box.origin);
+    paper::pattern(drawing,pattern,box.size.width,box.size.height);
+    parent->addChild(drawing);
 }
 
 Node *frontPiece(Node *parent,const ice::PlacedItem &p,int id,bool selected,bool valid) {
@@ -103,7 +111,8 @@ Node *frontPiece(Node *parent,const ice::PlacedItem &p,int id,bool selected,bool
     const auto point=frontProject(world,id);
     auto node=Node::create();
     const int depth=rug?1:1000-int(std::round(100*world.y));
-    parent->addChild(node,selected?10000:depth);
+    // Keep rugs on the floor even during a shop preview or drag.
+    parent->addChild(node,selected && !rug?10000:depth);
     node->setPosition(point.x,point.y);
     // Keep pieces from old saves reachable with the drawer's Next control,
     // even when their anchors lie behind the cutaway or outside the frame.

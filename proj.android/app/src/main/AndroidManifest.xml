@@ -4,7 +4,7 @@
     <application android:icon="@mipmap/quest" android:allowBackup="false" android:label="${gameLabel}" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:usesCleartextTraffic="false">
         <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="${adsAppId}"/>
         <meta-data android:name="android.app.lib_name" android:value="iaqgame" />
-        <activity android:name="com.iceadventurequest.game.GameActivity" android:screenOrientation="portrait" android:configChanges="orientation|keyboardHidden|screenSize" android:label="${gameLabel}" android:exported="true">
+        <activity android:name="com.iceadventurequest.game.GameActivity" android:screenOrientation="portrait" android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize|screenLayout" android:label="${gameLabel}" android:exported="true">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity>
     </application>

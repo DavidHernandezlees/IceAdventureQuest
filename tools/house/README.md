@@ -35,7 +35,7 @@ The scene packs its floor textures and uses linked collections for repeated furn
 
 ## Front camera artwork
 
-The seven original rooms have separate empty backgrounds. The game projects the saved furniture and live penguin over each background, sorted by distance from the camera. Room finishes tint the background. The models have four front-camera renders per item, one per quarter turn. Custom artwork without these renders falls back to the imported top image. Rooms added in the desktop editor use the lounge background. The room, furniture drawer, placement editor and style preview all use a single fixed camera that fits the complete 1536 × 1280 image in the available area.
+The seven original rooms have separate empty backgrounds. The game projects the saved furniture and live penguin over each background, sorted by distance from the camera. Room finishes tint the background. The models have four front-camera renders per item, one per quarter turn. Custom artwork without these renders falls back to the imported top image. Rooms added in the desktop editor use the lounge background. The furniture shop, placement editor and style preview all use a fixed front camera that fits the complete 1536 x 1280 image in the available area. Android places the controls below the room in portrait and beside it in landscape. If you change the walls, windows or lighting in the room backgrounds, update the masks in `Classes/InteriorWallpaper.h` to match the new fixtures.
 
 After exporting the editable scene above, run these commands from the project root with Blender 4.3 and Node.js with `@napi-rs/canvas` installed. The intermediate files stay outside the shipped resources.
 
