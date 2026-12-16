@@ -926,18 +926,14 @@ void InteriorRoom::begin(Vec2 point) {
         if (dx*dx+dy*dy<=carousel.radius*carousel.radius) touchedRoom=focusRoom;
         return;
     }
-    const Vec2 local=scenePoint(point);
+    const auto world=scene->convertToWorldSpace(scenePoint(point));
+    const float pad=8/scene->getScale();
     int best=-1;
     for (int i=0;i<int(pieces.size());++i) {
         auto node=pieces[i];
-        auto sprite=node->getChildByName("model");
-        if (!sprite) continue;
-        auto box=sprite->getBoundingBox();
-        const float pad=8/scene->getScale();
-        Rect hit(box.origin.x-pad,box.origin.y-pad,box.size.width+2*pad,box.size.height+2*pad);
         // Use visible depth so a rug never steals a tap on furniture above it.
         const int z=node->getLocalZOrder();
-        if (hit.containsPoint(node->convertToNodeSpace(scene->convertToWorldSpace(local))) && z>=best) {
+        if (z>=best && interior::frontHit(node,world,pad)) {
             best=z;grabbed=i;
         }
     }

@@ -65,7 +65,7 @@ Select **Pet home** above Pets on the campaign map. The House Plan centers the s
 
 Complete the listed level to open its room. Existing campaign wins count. No purchase is required. The house uses the next playable campaign level already stored by the game. Replays and losses cannot advance it. The separate Pets button still has its own level requirement.
 
-The room opens in a fixed front view. The floor, ceiling and side walls extend to fill the display around your furniture. The penguin stays in Pets.
+The room opens in a fixed front view. Rugs, wall art, furniture surfaces and floor shadows follow the room camera as you move, turn or resize them. The floor, ceiling and side walls extend to fill the display around your furniture. The penguin stays in Pets.
 
 Tap a piece to highlight its outline and open a small popup next to it. Tap a finish to preview it. Choose **Arrange** to resize, flip, rotate, copy or put away the piece, or select **Recommended** for matching furniture. Drag a piece to move it. The popup hides during the drag and reappears at the new position. Valid moves and adjustments to an existing piece save immediately. Close the popup and tap **Undo** to reverse one.
 

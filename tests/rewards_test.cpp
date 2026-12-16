@@ -44,7 +44,61 @@ static void dailyCountdown() {
     }
 }
 
+static void roomPerspective() {
+    // Rotating and flipping must preserve the dimensions used for placement.
+    for (int id=0;id<ice::houseRoomCount;++id) {
+        for (int turn=0;turn<4;++turn) for (bool flip:{false,true}) {
+            ice::PlacedItem rug(ice::Wool,360,100,120,ice::luxeStyle,flip);
+            const auto shape=ice::furnishings[rug.kind].shape;
+            rug.turns=turn;
+            const auto facing=interior::pose(rug);
+            const auto f=ice::footprint(rug);
+            const ice::RoomPoint origin{.43f,.2f,0};
+            const auto corner=interior::floorPoint(origin,facing,shape.width*.6f,shape.depth*.6f,f.height);
+            assert(std::abs(std::abs(corner.x-origin.x)-f.width/2)<.0001f);
+            assert(std::abs(std::abs(corner.y-origin.y)-f.depth/2)<.0001f);
+            const float x=std::abs(corner.x-origin.x),y=std::abs(corner.y-origin.y);
+            const auto left=interior::frontProject({origin.x-x,origin.y-y,corner.z},id);
+            const auto right=interior::frontProject({origin.x+x,origin.y-y,corner.z},id);
+            const auto farLeft=interior::frontProject({origin.x-x,origin.y+y,corner.z},id);
+            const auto farRight=interior::frontProject({origin.x+x,origin.y+y,corner.z},id);
+            assert(left.y==right.y && left.y<farLeft.y && farLeft.y==farRight.y);
+            assert(left.x<farLeft.x && farRight.x<right.x);
+            // Both long edges converge at the camera's vanishing point.
+            const float ratio=(interior::horizon-farLeft.y)/(interior::horizon-left.y);
+            const float mid=interior::frontWidth/2;
+            assert(std::abs((left.x-mid)*ratio-(farLeft.x-mid))<.001f);
+            assert(std::abs((right.x-mid)*ratio-(farRight.x-mid))<.001f);
+        }
+        for (auto wall:{ice::East,ice::West}) {
+            const float sign=wall==ice::East?1.f:-1.f;
+            ice::RoomPoint origin{sign*ice::roomSpecs[id].width/2,.7f,1.2f};
+            auto project=[=](float u,float v) {
+                return interior::frontProject(interior::wallPoint(origin,wall,u,v),id);
+            };
+            const auto a=project(sign*.6f,0),b=project(sign*.6f,.8f);
+            const auto c=project(-sign*.6f,0),d=project(-sign*.6f,.8f);
+            assert(a.x==b.x && c.x==d.x && b.y-a.y>d.y-c.y && a.y<c.y);
+        }
+    }
+    // Recover points on the front, top and side from the baked camera.
+    for (int turn=0;turn<4;++turn) {
+        auto s=interior::furnitureSurface({1.2f,2.f,1.5f},turn,.86f);
+        auto check=[=](float x,float y,float z) {
+            const float u=x*s.cosine-y*s.sine;
+            const float v=(x*s.sine+y*s.cosine)*.309016994f+z*.951056516f;
+            const auto point=s.local(u,v);
+            assert(std::abs(point.x-x)<.0001f && std::abs(point.y-y)<.0001f &&
+                   std::abs(point.z-z)<.0001f);
+        };
+        check(.1f,-s.halfDepth,.38f);
+        check(-.2f,.25f,s.top);
+        if(s.sine!=0) check(s.sine>0?-s.halfWidth:s.halfWidth,0,.42f);
+    }
+}
+
 int main() {
+    roomPerspective();
     dailyCountdown();
     // Check successive local calendar dates, including the US daylight-saving transition.
     std::tm t{};
