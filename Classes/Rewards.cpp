@@ -16,7 +16,7 @@ const std::array<int, 8> productGold{{100000,40000,20000,6000,2800,500,500,2800}
 const std::array<int, 2> bundleBoosters{{1,5}};
 
 bool Rewards::ownsDecor(int slot, int style) const {
-    return slot >= 0 && slot < decorSlots && style >= 0 && style < decorStyles &&
+    return slot >= 0 && slot < decorSlots && style >= 0 && style < finishCount(slot) &&
            (decorOwned[slot] & (1 << style)) != 0;
 }
 
@@ -73,6 +73,28 @@ static int add(int a, std::int64_t b) {
 int Rewards::nextDay(int today) const {
     if (today < 0 || today <= day) return -1;
     return static_cast<std::int64_t>(today) - day == 1 ? streak % 7 : 0;
+}
+DailyStatus Rewards::dailyStatus(std::int64_t now) const {
+    const int today=localDay(now);
+    const int next=nextDay(today);
+    if (next>=0) return {next,next,0};
+
+    // Use the same local calendar boundary as claim(), including 23/25-hour
+    // days and a date change while traveling. Never advance the wallet here.
+    DailyStatus waiting{-1,streak,0};
+    const std::time_t time=static_cast<std::time_t>(now);
+    const auto local=std::localtime(&time);
+    const auto daysLeft=std::int64_t(day)-today+1;
+    if (!local || today<0 || daysLeft>std::numeric_limits<int>::max()/86400) return waiting;
+    std::tm reset=*local;
+    reset.tm_mday+=static_cast<int>(daysLeft);
+    reset.tm_hour=reset.tm_min=reset.tm_sec=0;
+    reset.tm_isdst=-1;
+    const std::time_t midnight=std::mktime(&reset);
+    const double remaining=std::difftime(midnight,time);
+    if (midnight!=std::time_t(-1) && remaining>0 && remaining<=std::numeric_limits<int>::max())
+        waiting.secondsLeft=static_cast<int>(remaining);
+    return waiting;
 }
 bool Rewards::claim(int today) {
     int index = nextDay(today);
@@ -258,7 +280,7 @@ bool Rewards::decode(const std::string &json, unsigned &revision) {
             const auto &item = room[slot];
             if (!item.IsArray() || item.Size()!=2 || !item[0u].IsUint() || !item[1].IsUint()) return false;
             const auto mask = item[0u].GetUint(), style = item[1].GetUint();
-            if (!(mask & 1u) || mask >= (1u << decorStyles) || style >= decorStyles ||
+            if (!(mask & 1u) || mask >= (1u << finishCount(slot)) || style >= unsigned(finishCount(slot)) ||
                 !(mask & (1u << style))) return false;
             r.decorOwned[slot] = static_cast<int>(mask);
             r.design.pieces[slot].style = static_cast<int>(style);
@@ -272,7 +294,7 @@ bool Rewards::decode(const std::string &json, unsigned &revision) {
         if (masks.Size()!=slots) return false;
         for (unsigned slot=0; slot<slots; ++slot) {
             const auto &m = masks[slot];
-            if (!m.IsUint() || !(m.GetUint() & 1u) || m.GetUint() >= (1u << decorStyles)) return false;
+            if (!m.IsUint() || !(m.GetUint() & 1u) || m.GetUint() >= (1u << finishCount(slot))) return false;
             r.decorOwned[slot]=static_cast<int>(m.GetUint());
         }
         auto readRoom = [&](const rapidjson::Value &layout, int index) {

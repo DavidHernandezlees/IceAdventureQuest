@@ -46,6 +46,22 @@ static void specials() {
             p.pieces[i] = Piece(1 + (i % 5 + 2 * (i / 5)) % 6);
         return p;
     };
+    for (auto direction : {Power::Row, Power::Column}) {
+        for (int color=1;color<=6;++color) {
+            auto rocket=clean();
+            // Rotate the whole palette to preserve the same board for each color.
+            for (auto &piece:rocket.pieces) piece.color=(piece.color+color-2)%6+1;
+            rocket.pieces[12]=Piece(color,direction);
+            rocket.pieces[11]=Piece(color);
+            rocket.pieces[13]=Piece(color);
+            const auto shot=rocket.resolve(0);
+            assert(shot.fired);
+            for (int n=0;n<5;++n) {
+                const int cell=direction==Power::Row ? 10+n : 2+5*n;
+                assert(std::count(shot.hit.begin(),shot.hit.end(),cell)==1);
+            }
+        }
+    }
     auto p = clean();
     p.pieces[1] = Piece(6, Power::Rainbow);
     p.pieces[2] = Piece(5, Power::Rainbow);

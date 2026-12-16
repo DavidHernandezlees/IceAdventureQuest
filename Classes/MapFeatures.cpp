@@ -96,10 +96,19 @@ void MapFeatures::show(MapPage next) {
         for (int i=0;i<7;++i) {
             auto day=layout->getChildByName("day"+number(i+1));
             prize(day->getChildByName("item1"),ice::dailyPrizes[i]);
+            // The embedded check timeline is paused on its empty first frame.
+            // Use the same atlas tick for a stable mark when reopening the dialog.
+            auto mark=Sprite::createWithSpriteFrameName("images/new/item_check.png");
+            mark->setName("claimedMark");
+            mark->setPosition(day->getChildByName("check")->getPosition());
+            day->addChild(mark,3);
         }
         bind(layout,"btn_claim",[this] {
             int day=ice::localDay(std::time(nullptr));
-            feedback=market::change([day](ice::Rewards &r){return r.claim(day);}) ? tr("received") : tr("claimLater");
+            feedback.clear();
+            if (market::wallet().nextDay(day)>=0 &&
+                !market::change([day](ice::Rewards &r){return r.claim(day);}))
+                feedback=tr("saveError");
             refresh(0);
         });
     } else if (page==MapPage::Video) {
@@ -150,16 +159,25 @@ void MapFeatures::refresh(float) {
     const auto &r=market::wallet();
     std::string status=feedback;
     if (page==MapPage::Daily) {
-        int next=r.nextDay(ice::localDay(std::time(nullptr)));
-        for(int i=0;i<7;++i) {
+        const auto daily=r.dailyStatus(std::time(nullptr));
+        for (int i=0;i<7;++i) {
+            const bool open=daily.revealed(i);
             auto day=layout->getChildByName("day"+number(i+1));
-            day->getChildByName("check")->setVisible(i<(next<0 ? r.streak : next));
-            day->getChildByName("light")->setVisible(i==next);
+            layout->getChildByName("top"+number(i+1))->setVisible(!open);
+            day->getChildByName("daily_top_1_46")->setVisible(!open);
+            day->getChildByName("daily_top_2_47")->setVisible(!open);
+            auto badge=day->getChildByName("daily_panel1_50");
+            badge->setOpacity(255);
+            badge->setVisible(open);
+            day->getChildByName("item1")->setVisible(open);
+            day->getChildByName("claimedMark")->setVisible(i<daily.claimed);
+            day->getChildByName("light")->setVisible(i==daily.next);
         }
         auto b=button(layout,"btn_claim");
-        b->setEnabled(next>=0);
-        caption(b,"label",tr(next>=0 ? "claim" : "claimed"));
-        if (next<0 && status.empty()) status=tr("claimLater");
+        b->setEnabled(daily.next>=0);
+        const int left=daily.secondsLeft;
+        caption(b,"label",daily.next>=0 ? tr("claim") : left>0 ?
+                StringUtils::format("%02d:%02d:%02d",left/3600,left/60%60,left%60) : tr("claimed"));
     } else if (page==MapPage::Video) {
         auto left=std::max<std::int64_t>(0,r.videoTime+3600-std::time(nullptr));
         layout->getChildByName("privacy")->setVisible(market::privacyRequired());

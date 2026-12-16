@@ -1,9 +1,21 @@
 #include "RoomDesign.h"
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 
 namespace ice {
-const int decorUnlocks[decorStyles]={1,1,5};
+namespace {
+#include "PortraitModels.inc"
+}
+int luxeIndex(int kind) {
+    // Only these original meshes have a matching set of Luxe views. Keep
+    // Playhouse Studio replacements on their supplied art and three finishes.
+    if (kind<Cloud || kind>=decorSlots || (kind>Olive && kind!=Print && kind!=Hearth)) return -1;
+    const auto &f=furnishings[kind];
+    if (f.art>=0 || std::strcmp(f.image,modelSources[kind-Cloud])!=0) return -1;
+    return kind<=Olive?kind-Cloud:6+kind-Print;
+}
+const int decorUnlocks[decorStyles]={1,1,5,1};
 int decorPrice(int kind,int style) {
     if (style==0) return 0;
     return style==1 ? furnishings[kind].glacier : furnishings[kind].ember;
@@ -27,7 +39,7 @@ bool PlacedItem::operator==(const PlacedItem &p) const {
            scale==p.scale && flipped==p.flipped && turns==p.turns;
 }
 bool PlacedItem::valid() const {
-    if (kind<0 || kind>=decorSlots || style<0 || style>=decorStyles || turns<0 || turns>3) return false;
+    if (kind<0 || kind>=decorSlots || style<0 || style>=finishCount(kind) || turns<0 || turns>3) return false;
     auto bounded=*this;
     bounded.constrain();
     return bounded==*this;
@@ -93,6 +105,11 @@ int nextRoom(int current,int mapLevel) {
     return next<0?first:next;
 }
 RoomDesign villageLounge() {return furnished(roomSpecs[Lounge].theme,Lounge);}
+const RoomDesign &planBackdrop() {
+    // Keep the Natural oak preview independent of the player's editable room.
+    static const auto room=villageLounge();
+    return room;
+}
 RoomDesign furnished(int theme,int id) {
     RoomDesign d;
     d.theme=theme;

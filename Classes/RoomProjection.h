@@ -60,6 +60,49 @@ inline FrontPoint frontProject(ice::RoomPoint point,int id) {
     return {frontWidth/2+point.x*unit,horizon+(point.z-eyeHeight)*unit,
             unit,distance>=setback+.91f};
 }
+// The floor, side walls and furniture all share the architectural camera.
+// Distances here are metres. FrontPoint coordinates are in the camera gate.
+inline ice::RoomPoint floorPoint(ice::RoomPoint origin,FurniturePose facing,float x,float y,float z) {
+    if(facing.mirrored) x=-x;
+    for(int i=0;i<facing.rotation();++i) {
+        const float temp=x;
+        x=y; y=-temp;
+    }
+    return {origin.x+x,origin.y+y,origin.z+z};
+}
+inline ice::RoomPoint wallPoint(ice::RoomPoint origin,ice::Wall wall,float along,float high) {
+    switch(wall) {
+        case ice::East:return {origin.x,origin.y-along,origin.z+high};
+        case ice::West:return {origin.x,origin.y+along,origin.z+high};
+        default:return {origin.x+along,origin.y,origin.z+high};
+    }
+}
+// Intersect a ray from the orthographic furniture bake with the three
+// visible faces of the model. The horizontal surface can sit below a
+// headboard, cushions or objects on a counter. Points above its far edge
+// continue up the back rather than stretching the top across the whole piece.
+struct FurnitureSurface {
+    float halfWidth,halfDepth,top,sine,cosine;
+    ice::RoomPoint local(float u,float v) const {
+        // bake_front.py and bake_luxe.py use 18 degrees of elevation.
+        constexpr float sp=.309016994f,cp=.951056516f;
+        float nearY=-halfDepth,farY=halfDepth;
+        if (sine!=0) {
+            const float edge=std::copysign(halfWidth*cosine,sine);
+            nearY=std::max(nearY,(-edge-u)/sine);
+            farY=std::min(farY,(edge-u)/sine);
+        }
+        const float atTop=(v-top*cp)*cosine/sp-u*sine;
+        const float y=std::min(halfDepth,std::max(-halfDepth,std::min(farY,std::max(nearY,atTop))));
+        return {(u+y*sine)/cosine,y,(v-sp*(y+u*sine)/cosine)/cp};
+    }
+};
+inline FurnitureSurface furnitureSurface(ice::Footprint bounds,int turn,float top) {
+    // The two side bakes look inward by 16 degrees.
+    const float yaw=turn==1?.275637356f:turn==3?-.275637356f:0.f;
+    return {bounds.width*.5f,bounds.depth*.5f,top,yaw,yaw==0?1.f:.961261696f};
+}
+
 // Keep the original camera gate and every piece at one uniform scale. The
 // larger room render supplies floor, ceiling and walls beyond that gate.
 constexpr float shellWidth=3072, shellHeight=4096, shellCenterY=358.4f;

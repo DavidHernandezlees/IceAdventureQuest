@@ -11,7 +11,95 @@
 #include <cmath>
 #include <sstream>
 
+static std::time_t midnight(int month,int day) {
+    std::tm t{};
+    t.tm_year=124; t.tm_mon=month-1; t.tm_mday=day; t.tm_isdst=-1;
+    return std::mktime(&t);
+}
+static void dailyCountdown() {
+    for (auto month:{3,11}) {
+        // Spring and fall daylight-saving boundaries in North America.
+        const int start=month==3 ? 10 : 3;
+        ice::Rewards wallet;
+        for(int i=0;i<7;++i) {
+            const auto now=midnight(month,start+i);
+            const auto next=midnight(month,start+i+1);
+            const auto ready=wallet.dailyStatus(now);
+            assert(ready.next==i && ready.claimed==i && ready.secondsLeft==0);
+            for(int j=0;j<7;++j) assert(ready.revealed(j)==(j<=i));
+            assert(wallet.claim(ice::localDay(now)));
+            const auto saved=wallet.encode(3);
+            ice::Rewards reopened;
+            unsigned revision=0;
+            assert(reopened.decode(saved,revision));
+            const auto waiting=reopened.dailyStatus(now);
+            assert(waiting.next==-1 && waiting.claimed==i+1);
+            assert(waiting.secondsLeft==std::difftime(next,now));
+            assert(reopened.dailyStatus(next-1).secondsLeft==1);
+            assert(!reopened.claim(ice::localDay(next-1)) && reopened.encode(3)==saved);
+            for(int j=0;j<7;++j) assert(waiting.revealed(j)==(j<=i));
+            assert(reopened.dailyStatus(next).next==(i+1)%7);
+            assert(reopened.dailyStatus(midnight(month,start+i+2)).next==0);
+        }
+    }
+}
+
+static void roomPerspective() {
+    // Rotating and flipping must preserve the dimensions used for placement.
+    for (int id=0;id<ice::houseRoomCount;++id) {
+        for (int turn=0;turn<4;++turn) for (bool flip:{false,true}) {
+            ice::PlacedItem rug(ice::Wool,360,100,120,ice::luxeStyle,flip);
+            const auto shape=ice::furnishings[rug.kind].shape;
+            rug.turns=turn;
+            const auto facing=interior::pose(rug);
+            const auto f=ice::footprint(rug);
+            const ice::RoomPoint origin{.43f,.2f,0};
+            const auto corner=interior::floorPoint(origin,facing,shape.width*.6f,shape.depth*.6f,f.height);
+            assert(std::abs(std::abs(corner.x-origin.x)-f.width/2)<.0001f);
+            assert(std::abs(std::abs(corner.y-origin.y)-f.depth/2)<.0001f);
+            const float x=std::abs(corner.x-origin.x),y=std::abs(corner.y-origin.y);
+            const auto left=interior::frontProject({origin.x-x,origin.y-y,corner.z},id);
+            const auto right=interior::frontProject({origin.x+x,origin.y-y,corner.z},id);
+            const auto farLeft=interior::frontProject({origin.x-x,origin.y+y,corner.z},id);
+            const auto farRight=interior::frontProject({origin.x+x,origin.y+y,corner.z},id);
+            assert(left.y==right.y && left.y<farLeft.y && farLeft.y==farRight.y);
+            assert(left.x<farLeft.x && farRight.x<right.x);
+            // Both long edges converge at the camera's vanishing point.
+            const float ratio=(interior::horizon-farLeft.y)/(interior::horizon-left.y);
+            const float mid=interior::frontWidth/2;
+            assert(std::abs((left.x-mid)*ratio-(farLeft.x-mid))<.001f);
+            assert(std::abs((right.x-mid)*ratio-(farRight.x-mid))<.001f);
+        }
+        for (auto wall:{ice::East,ice::West}) {
+            const float sign=wall==ice::East?1.f:-1.f;
+            ice::RoomPoint origin{sign*ice::roomSpecs[id].width/2,.7f,1.2f};
+            auto project=[=](float u,float v) {
+                return interior::frontProject(interior::wallPoint(origin,wall,u,v),id);
+            };
+            const auto a=project(sign*.6f,0),b=project(sign*.6f,.8f);
+            const auto c=project(-sign*.6f,0),d=project(-sign*.6f,.8f);
+            assert(a.x==b.x && c.x==d.x && b.y-a.y>d.y-c.y && a.y<c.y);
+        }
+    }
+    // Recover points on the front, top and side from the baked camera.
+    for (int turn=0;turn<4;++turn) {
+        auto s=interior::furnitureSurface({1.2f,2.f,1.5f},turn,.86f);
+        auto check=[=](float x,float y,float z) {
+            const float u=x*s.cosine-y*s.sine;
+            const float v=(x*s.sine+y*s.cosine)*.309016994f+z*.951056516f;
+            const auto point=s.local(u,v);
+            assert(std::abs(point.x-x)<.0001f && std::abs(point.y-y)<.0001f &&
+                   std::abs(point.z-z)<.0001f);
+        };
+        check(.1f,-s.halfDepth,.38f);
+        check(-.2f,.25f,s.top);
+        if(s.sine!=0) check(s.sine>0?-s.halfWidth:s.halfWidth,0,.42f);
+    }
+}
+
 int main() {
+    roomPerspective();
+    dailyCountdown();
     // Check successive local calendar dates, including the US daylight-saving transition.
     std::tm t{};
     t.tm_year=124; t.tm_mon=2; t.tm_mday=9; t.tm_hour=12; t.tm_isdst=-1;
@@ -329,6 +417,19 @@ int main() {
     };
     for(float w:{720.f,1024.f,1440.f,2048.f}) for(float h:{570.f,724.f,1088.f,1248.f,1408.f,1920.f})
         fillsScreen(w,h);
+    // An asymmetric safe area still leaves the selected room on the
+    // display centre and both arrows clear of the neighboring previews.
+    for (auto dimensions:{std::array<float,2>{720,1440},{1440,800},{1024,1024},{960,1280}}) {
+        const float w=dimensions[0],h=dimensions[1];
+        for (auto safe:{interior::Focus{0,0,w,h},{72,20,w,h-10},{0,0,w-12,h-64}}) {
+            const auto layout=interior::planLayout(w,h,safe);
+            assert(layout.x==w/2 && layout.y==h/2);
+            const float edge=layout.radius+92*layout.scale;
+            assert(layout.x-edge>=safe.left && layout.x+edge<=safe.right);
+            assert(layout.y-layout.radius>safe.bottom && layout.y+layout.radius<safe.top);
+            assert(layout.spacing-interior::neighborScale*layout.radius>edge);
+        }
+    }
     assert(interior::swipeStep(-102,6,430)==1);
     assert(interior::swipeStep(92,14,430)==-1);
     assert(interior::swipeStep(15,2,430)==0);
@@ -399,6 +500,45 @@ int main() {
             std::set<int> unique;
             for(int k:picks) assert(k!=kind && k>=0 && k<ice::decorSlots && unique.insert(k).second);
         }
+    }
+    {
+        // The preview stays on the starter Lounge even after the player upgrades it.
+        ice::Rewards player;
+        const auto initial=player.encode(1);
+        auto layout=player.room(ice::Lounge);
+        assert(player.encode(1)==initial && layout==ice::villageLounge());
+        assert(ice::planBackdrop()==layout && layout.wallpaper==0);
+        for (const auto &piece:layout.pieces) assert(piece.style==0);
+        auto lounge=layout;
+        lounge.wallpaper=ice::gildedSilk;
+        for (auto &piece:lounge.pieces)
+            if (ice::luxeIndex(piece.kind)>=0) piece.style=ice::luxeStyle;
+        const int total=player.roomPrice(lounge,1);
+        assert(total==1280 && !player.applyRoom(lounge,1,total,ice::Lounge));
+        assert(player.encode(1)==initial);
+        for (int day=1;day<=4;++day) assert(player.claim(day));
+        const int coins=player.gold;
+        layout.wallpaper=lounge.wallpaper;
+        assert(player.applyRoom(layout,1,0,ice::Lounge));
+        std::set<int> paid;
+        for (int i=0;i<int(layout.pieces.size());++i) {
+            auto &piece=layout.pieces[i];
+            assert(ice::canPlace(lounge,i,ice::Lounge));
+            if (ice::luxeIndex(piece.kind)<0) continue;
+            piece.style=ice::luxeStyle;
+            const bool first=paid.insert(piece.kind).second;
+            assert(player.applyRoom(layout,1,first?160:0,ice::Lounge));
+            assert(player.ownsDecor(piece.kind,ice::luxeStyle));
+        }
+        assert(paid.size()==8 && player.gold==coins-total);
+        assert(layout==lounge && player.roomPrice(lounge,1)==0);
+        ice::Rewards reload;
+        assert(reload.decode(player.encode(2),revision) && reload.room(ice::Lounge)==lounge);
+        assert(ice::planBackdrop()==ice::villageLounge() && !(ice::planBackdrop()==lounge));
+        assert(reload.room(ice::Bedroom)==ice::Rewards().room(ice::Bedroom));
+        auto invalid=ice::chalet();
+        invalid.pieces[0].style=ice::luxeStyle;
+        assert(!invalid.pieces[0].valid() && player.roomPrice(invalid,1)<0);
     }
     {
         ice::Rewards shop;

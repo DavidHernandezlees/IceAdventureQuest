@@ -8,8 +8,8 @@ namespace ice {
 enum FurnitureKind { Chair, Rug, Lamp, Art, Sofa, Bed, Fire, Books, Wardrobe,
             Dresser, Table, Desk, Stool, Plant, Clock, Mirror, SledBench, CrystalLamp, PenguinPlush, GiftChest,
             SkiRack, CocoaCart, SnowFir, CanvasTent, builtinFurnitureCount };
-constexpr int decorStyles=3, themeCount=5, roomCapacity=24;
-constexpr int roomSize=720, wallpaperCount=5;
+constexpr int luxeStyle=3, decorStyles=luxeStyle+1, themeCount=5, roomCapacity=24;
+constexpr int roomSize=720, gildedSilk=5, wallpaperCount=gildedSilk+1;
 struct Footprint { float width, depth, height; };
 struct Furnishing {
     const char *name;
@@ -48,6 +48,8 @@ enum HomePiece { Cloud=24, Reading, Wool, Travertine, Brass, Olive, Linen, Night
     OakChair, Library, Work, Print, Hearth };
 bool roomUnlocked(int roomId,int mapLevel);
 int nextRoom(int current,int mapLevel);
+int luxeIndex(int kind);
+inline int finishCount(int kind) {return luxeIndex(kind)<0?luxeStyle:decorStyles;}
 extern const int decorUnlocks[decorStyles];
 int decorPrice(int kind,int style);
 struct PlacedItem {
@@ -87,5 +89,6 @@ void setRoomPosition(PlacedItem &item, RoomPoint point, bool leftWall,int roomId
 bool canPlace(const RoomDesign &room, int index,int roomId=0);
 RoomDesign chalet();
 RoomDesign villageLounge();
+const RoomDesign &planBackdrop();
 RoomDesign furnished(int theme,int roomId=0);
 }

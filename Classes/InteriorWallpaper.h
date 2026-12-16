@@ -14,10 +14,34 @@ using cocos2d::ClippingNode;
 
 inline void pattern(DrawNode *d,int style,float w,float h) {
     const Color4F colors[]={{.93f,.86f,.76f,1},{.31f,.47f,.39f,.76f},
-        {.79f,.60f,.40f,.58f},{.17f,.34f,.44f,.86f},{.69f,.36f,.28f,.71f}};
+        {.79f,.60f,.40f,.58f},{.17f,.34f,.44f,.86f},{.69f,.36f,.28f,.71f},
+        {.032f,.178f,.184f,.94f}};
     const auto line=Color4F(1,.935f,.764f,.53f);
     d->drawSolidRect({0,0},{w,h},colors[style]);
     if(style==0) return;
+    if(style==ice::gildedSilk) {
+        // Woven vertical bands and staggered brass leaf inlay. Keep the
+        // motif inside its repeat for both the full wall and small swatches.
+        const Color4F gold(.94f,.76f,.46f,.46f);
+        for(float x=0;x<w;x+=7)
+            d->drawSolidRect({x,0},{std::min(w,x+3),h},{.34f,.60f,.54f,.075f});
+        for(int row=0;row*36<h;++row) {
+            const float y=18+row*36;
+            for(float x=18+(row%2)*36;x+17<w;x+=72) {
+                if(y+17>h) continue;
+                for(int side:{-1,1}) {
+                    const Vec2 base(x,y-16);
+                    for(int j=1;j<=3;++j) {
+                        const Vec2 tip(x+side*5*j,y+16-4*j);
+                        d->drawSegment(base,tip,.56f,gold);
+                        d->drawSegment(tip,{x,y+16},.56f,gold);
+                    }
+                }
+                d->drawDot({x,y+2},1.65f,gold);
+            }
+        }
+        return;
+    }
     if(style==2) {
         for(float x=7;x<w-6;x+=18) {
             d->drawSegment({x,1},{x,h-1},1.5f,line);
@@ -124,12 +148,21 @@ inline void install(Node *parent,int id,int style,const cocos2d::Rect &visible) 
     auto d=DrawNode::create();
     // Continue the pattern to both sides in the wide camera gate.
     // Snap to whole repeats so the pattern stays still as the panel slides.
-    const float period=style==1?72.f:style==2?18.f:style==3?56.f:60.f;
+    const float period=(style==1 || style==ice::gildedSilk)?72.f:style==2?18.f:style==3?56.f:60.f;
     minX=std::floor(minX/period)*period;
     minY=std::floor(std::max(minY,visible.getMinY())/period)*period;
     d->setPosition(minX,minY);
     pattern(d,style,maxX-minX,maxY-minY);
     clear->addChild(d);
+    if (style==ice::gildedSilk && trim>0) {
+        // Restore the warm falloff of the existing wall sconces over the
+        // dark fabric. The fixture mask keeps the bulbs and trim intact.
+        auto light=DrawNode::create();
+        clear->addChild(light);
+        for(float x:{left+77,right-77})
+            for(int i=1;i<=12;++i)
+                light->drawSegment({x,385},{x,430},i*4.f,{1,.81f,.49f,.03f*(1-i/13.f)});
+    }
 }
 }
 }

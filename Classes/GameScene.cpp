@@ -123,7 +123,8 @@ bool GameScene::start(int n) {
         badge->setVisible(true);
         button->addClickEventListener([this,i](Ref *) { chooseBooster(i); });
     }
-    boosterHint = gameUI::label(controls, "", 24, 360, 190);
+    // Keep hints above the booster slots, clear of the pet on the left.
+    boosterHint = gameUI::label(controls, "", 25, 450, 190);
     boosterHint->enableOutline(Color4B(20, 41, 83, 255), 3);
     auto pause = static_cast<ui::Button *>(controls->getChildByName("btn_setting"));
     pause->addClickEventListener([this](Ref *) { if (!busy && !modal) dialog(false); });
@@ -320,8 +321,11 @@ Node *GameScene::drawPiece(int i) {
     case Power::Drop: file=StringUtils::format("drop_%d.png",p.strength); break;
     case Power::Jar: file=p.color ? StringUtils::format("pot-%d.png",p.color-1) : "pot-normal.png"; break;
     case Power::Rainbow: file="rainbow_big.png"; break;
-    case Power::Row: file="Rocket1_H_01.png"; break;
-    case Power::Column: file="Rocket1_V_01.png"; break;
+    case Power::Row:
+    case Power::Column:
+        // The atlas, match color and explosion must describe the same gem.
+        file=StringUtils::format("Rocket1_%c_%02d.png",p.power==Power::Row?'H':'V',p.color-1);
+        break;
     case Power::Bomb: file=StringUtils::format("block_bomb_%d.png",p.color-1); break;
     case Power::Plane: file=StringUtils::format("plane%d.png",p.color); break;
     default: file=StringUtils::format("block_%d.png",p.color-1); break;
@@ -611,10 +615,18 @@ void GameScene::refresh() {
     caption(hud, "lbl_score", std::to_string(game->score));
     caption(hud, "lbl_level", gameUI::tr("level") + " " + gameUI::stageLabel(stage));
     caption(hud, "Text_3", gameUI::tr("score"));
-    const char *tips[] = {"hammerHint", "stripeHint", "bombHint", "rainbowHint"};
-    boosterHint->setString(booster >= 0 ? gameUI::tr(tips[booster]) : "");
+    refreshHint();
     updateScoreMeter(game->score);
     drawTargets(hud->getChildByName("TargetNodeBox"), displayedGoals);
+}
+void GameScene::refreshHint() {
+    const char *tips[] = {"hammerHint", "stripeHint", "bombHint", "rainbowHint"};
+    const auto power=selected>=0 ? game->pieces[selected].power : Power::Plain;
+    const char *tip=booster>=0 ? tips[booster] : power==Power::Row ? "rowHint" :
+                    power==Power::Column ? "columnHint" : nullptr;
+    boosterHint->setString(tip ? gameUI::tr(tip) : "");
+    const float width=boosterHint->getContentSize().width;
+    boosterHint->setScale(width>470 ? 470/width : 1.f);
 }
 void GameScene::showTutorial() {
     if (guide) { guide->removeFromParent(); guide = nullptr; }
@@ -644,6 +656,7 @@ void GameScene::select(int i) {
     if (selected >= 0 && sprites[selected])
         sprites[selected]->setScale(1);
     selected = i;
+    refreshHint();
     if (i >= 0) {
         sprites[i]->stopAllActions();
         sprites[i]->setScale(1.16f);
