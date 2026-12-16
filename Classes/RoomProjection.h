@@ -1,5 +1,6 @@
 #pragma once
 #include "RoomDesign.h"
+#include "InteriorCamera.h"
 #include <algorithm>
 #include <cmath>
 
@@ -37,20 +38,11 @@ inline const Bounds &houseBounds() {
     return bounds;
 }
 
-// The plan and the room editor use a single world space. Only the frame changes.
-struct Frame {
-    float cx,cy,scale,fill;
-};
-inline Frame frame(int id,float width,float height) {
-    auto bounds=houseBounds();
-    if (id>=0) {
-        const auto &r=ice::roomSpecs[id];
-        bounds={r.x-r.width/2,r.x+r.width/2,r.y-r.depth/2,r.y+r.depth/2};
-    }
+inline Frame planFrame(float width,float height) {
+    const auto bounds=houseBounds();
     const float w=metre*(bounds.right-bounds.left),h=metre*(bounds.high-bounds.low);
-    const float fit=std::min(width/(w+40),height/(h+40));
     return {(bounds.left+bounds.right)*metre/2,(bounds.low+bounds.high)*metre/2,
-            fit, std::max(width/w,height/h)/fit};
+            std::min(width/(w+40),height/(h+40))};
 }
 // The level camera looks north from just outside the south wall. The vertical
 // lens shift keeps wall edges upright. Match the lens in tools/house/bake_walls.py.
@@ -59,18 +51,44 @@ struct FrontPoint {
     float x,y,unit;
     bool visible;
 };
+constexpr float setback=4.30f, eyeHeight=2.25f, horizon=.735f*frontHeight;
+inline float lens(float depth) {return .143f*(depth+setback)*frontHeight;}
 inline FrontPoint frontProject(ice::RoomPoint point,int id) {
     const float depth=ice::roomSpecs[id].depth;
-    // Use a longer lens for the movable layers to keep the near seats and
-    // resident in frame. The wall plane retains exactly .143 image heights/m.
-    const float setback=4.30f;
     const float distance=point.y+depth*.5f+setback;
-    const float unit=.143f*(depth+setback)*frontHeight/std::max(1.f,distance);
-    return {frontWidth/2+point.x*unit,.735f*frontHeight+(point.z-2.25f)*unit,
+    const float unit=lens(depth)/std::max(1.f,distance);
+    return {frontWidth/2+point.x*unit,horizon+(point.z-eyeHeight)*unit,
             unit,distance>=setback+.91f};
 }
 inline Frame frontFrame(float width,float height) {
-    return {frontWidth/2,frontHeight/2,std::max(width/frontWidth,height/frontHeight),1};
+    return fitFrame(width,height,frontWidth,frontHeight);
+}
+
+// Invert the perspective at the furniture's feet. The back edge is also
+// the farthest legal drop, so dragging above it never crosses the horizon.
+inline void placeFront(ice::PlacedItem &p,float x,float y,int id) {
+    const auto &room=ice::roomSpecs[id];
+    const float dx=x-frontWidth/2, focal=lens(room.depth);
+    const float back=room.depth*.5f;
+    if (!p.onWall()) {
+        const float unit=std::max(focal/(room.depth+setback),(horizon-y)/eyeHeight);
+        ice::setRoomPosition(p,{dx/unit,focal/unit-back-setback,0},false,id);
+        return;
+    }
+    // Intersect the ray with the back or a side wall. The wall nearest the
+    // camera is cut away, so never place new wall art behind the viewer.
+    const float half=room.width*.5f-.16f;
+    const float wallUnit=focal/(room.depth+setback-.16f);
+    const float unit=std::max(wallUnit,std::abs(dx)/half);
+    const auto side=std::abs(dx)>half*wallUnit
+                   ? (dx<0?ice::West:ice::East) : ice::North;
+    ice::mount(p,{dx/unit,focal/unit-back-setback,eyeHeight+(y-horizon)/unit},side,id);
+}
+
+inline bool inFront(const ice::PlacedItem &p,int id) {
+    const auto a=frontProject(ice::roomPosition(p,id),id);
+    return a.visible && a.x>=0 && a.x<=frontWidth && a.y>=0 && a.y<=frontHeight &&
+           (!p.onWall() || ice::wallSide(p)!=ice::South);
 }
 
 inline ice::Wall nearestWall(float x,float y,const ice::RoomSpec &r) {

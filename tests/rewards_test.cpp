@@ -1,5 +1,4 @@
 #include "Rewards.h"
-#include "InteriorCamera.h"
 #include "RoomProjection.h"
 #include "Puzzle.h"
 #include "OriginalLevel.h"
@@ -290,14 +289,9 @@ int main() {
     const auto starter=ice::villageLounge();
     for (int i=0;i<int(starter.pieces.size());++i) assert(ice::canPlace(starter,i));
     for (float height:{720.f,1080.f,1400.f}) {
-        auto plan=interior::frame(-1,720,height);
+        auto plan=interior::planFrame(720,height);
         for (int i=0;i<ice::houseRoomCount;++i) {
             const auto &r=ice::roomSpecs[i];
-            auto room=interior::frame(i,720,height);
-            assert(std::abs(room.cx-r.x*interior::metre)<.001f);
-            assert(std::abs(room.cy-r.y*interior::metre)<.001f);
-            assert(r.width*interior::metre*room.scale*room.fill>=719.99f);
-            assert(r.depth*interior::metre*room.scale*room.fill>=height-.01f);
             for(int sign:{-1,1}) {
                 assert(std::abs((r.x+sign*r.width/2)*interior::metre-plan.cx)*plan.scale<360);
                 assert(std::abs((r.y+sign*r.depth/2)*interior::metre-plan.cy)*plan.scale<height/2);
@@ -316,17 +310,44 @@ int main() {
         assert(std::abs(far.unit-.143f*interior::frontHeight)<.001f);
         assert(!interior::frontProject({0,-d/2,0},id).visible);
     }
-    for(float h:{1088.f,1248.f,1408.f}) {
-        auto view=interior::frontFrame(720,h);
-        float w=view.scale*interior::frontWidth;
-        assert(w>=720 && view.scale*interior::frontHeight>=h-.001f);
-        interior::Camera front;
-        front.frontFocus(0,0,90,400,1,720,h,w,h);
-        assert(front.x==90 && front.y==0);
-        front.frontFocus(400,220,400,220,2,720,h,w,h);
-        assert(front.x==140 && front.y==h/2-220);
-        front.frontFocus(0,0,-9999,9999,.5f,720,h,w,h);
-        assert(front.zoom==1 && front.x==-(w-720)/2 && front.y==0);
+    // Fit the whole front image on short, tall and tablet screens, including
+    // the space left when the furniture drawer is open.
+    for(float w:{720.f,1024.f,1440.f}) for(float h:{570.f,724.f,1088.f,1248.f,1408.f}) {
+        auto view=interior::frontFrame(w,h);
+        const float left=view.left(w),bottom=view.bottom(h);
+        assert(left>=-.001f && bottom>=-.001f);
+        assert(std::min(left,bottom)<.001f);
+        assert(std::abs(2*left+interior::frontWidth*view.scale-w)<.001f);
+        assert(std::abs(2*bottom+interior::frontHeight*view.scale-h)<.001f);
+        if(w==720 && h>=724) {
+            assert(left==0 && view.scale==720.f/1536);
+            assert(bottom==(h-600)/2);
+        }
+    }
+    // Picking a projected anchor must preserve its saved position and depth.
+    for(int id=0;id<ice::houseRoomCount;++id) {
+        for (auto item:ice::furnished(0,id).pieces) {
+            if (!interior::inFront(item,id)) continue;
+            auto world=ice::roomPosition(item,id);
+            auto a=interior::frontProject(world,id);
+            auto copy=item;
+            interior::placeFront(copy,a.x,a.y,id);
+            assert(copy==item);
+        }
+        for(auto wall:{ice::North,ice::East,ice::West}) {
+            ice::PlacedItem art(ice::Print,470,450);
+            ice::mount(art,{.12f,1.6f,1.5f},wall,id);
+            auto a=interior::frontProject(ice::roomPosition(art,id),id);
+            auto moved=art;
+            interior::placeFront(moved,a.x,a.y,id);
+            assert(moved==art);
+        }
+        ice::PlacedItem chair(ice::Chair,360,112);
+        interior::placeFront(chair,600,160,id);
+        auto near=ice::roomPosition(chair,id);
+        interior::placeFront(chair,870,interior::horizon,id);
+        auto far=ice::roomPosition(chair,id);
+        assert(near.x<0 && far.x>0 && near.y<far.y && chair.valid());
     }
     // The 1.10.0 starter is refreshed independently in each room.
     std::ifstream previous("tests/fixtures/stock-1.10.0.json");
@@ -399,23 +420,6 @@ int main() {
     assert(where!=std::string::npos);
     badTurns[where+6]='4';
     assert(!restored.decode(badTurns,revision) && restored.room(0).pieces[0].turns==0);
-    // A pinch holds its focal point, panning clamps at edges, and zoom-out centres.
-    interior::Camera camera;
-    camera.focus(220,400,220,400,2);
-    assert(std::abs((220-camera.x)/camera.zoom-220)<.001f);
-    assert(std::abs((400-camera.y)/camera.zoom-400)<.001f);
-    camera.focus(220,400,250,390,2.25f);
-    assert(std::abs((250-camera.x)/camera.zoom-220)<.001f);
-    assert(std::abs((390-camera.y)/camera.zoom-400)<.001f);
-    camera.focus(0,0,-9999,9999,7);
-    assert(camera.zoom==2.5f && camera.x==-1080 && camera.y==0);
-    camera.focus(0,0,0,0,.25f);
-    assert(camera.zoom==.75f && camera.x==90 && camera.y==90);
-    camera.focus(360,700,360,700,1,720,1400);
-    camera.focus(360,700,360,700,2,720,1400);
-    assert(camera.x==-360 && camera.y==-700);
-    camera.focus(0,0,-9999,-9999,2,720,1400);
-    assert(camera.x==-720 && camera.y==-1400);
     std::ifstream source("Resources/level/1.txt");
     std::ostringstream json;json<<source.rdbuf();
     for(int item=0;item<4;++item) {
