@@ -29,16 +29,29 @@ const Color3B ink(41,57,51), muted(70,86,75);
 std::string clearLabel(int id) {
     return tr("roomClear")+" "+std::to_string(ice::roomSpecs[id].clearLevel);
 }
-void padlock(Node *layer,float x,float y) {
-    auto lock=DrawNode::create();
-    lock->setPosition(x,y);
-    const Color4F brass(.99f,.82f,.52f,1);
-    lock->drawCircle({0,4},8,0,24,false,brass);
-    lock->drawCircle({0,4},7,0,24,false,brass);
-    lock->drawSolidRect({-12,-12},{12,4},brass);
-    lock->drawDot({0,-3},2.4f,navy);
-    lock->drawSegment({0,-3},{0,-8},1.3f,navy);
-    layer->addChild(lock);
+// Draw at a fixed size inside the scaled globe so the lock and its level
+// remain legible on neighboring rooms as well as on the selected room.
+void padlock(Node *parent) {
+    auto arch=DrawNode::create();
+    parent->addChild(arch);
+    const Color4F shadow(.44f,.21f,.10f,1), gold(1,.74f,.09f,1);
+    for(int pass=0;pass<2;++pass) {
+        Vec2 last(20,9);
+        for(int i=0;i<=20;++i) {
+            float angle=i*3.14159265f/20;
+            Vec2 next(20*std::cos(angle),25+20*std::sin(angle));
+            arch->drawSegment(last,next,pass?5:8,pass?white:shadow);
+            last=next;
+        }
+        arch->drawSegment(last,{-20,9},pass?5:8,pass?white:shadow);
+    }
+    gameUI::panel(parent,-36,-28,72,49,shadow,11);
+    gameUI::panel(parent,-33,-24,66,42,gold,9);
+    gameUI::panel(parent,-30,6,60,10,Color4F(1,.91f,.45f,1),5);
+    auto key=DrawNode::create();
+    key->drawDot({0,0},7,shadow);
+    key->drawSegment({0,0},{0,-13},4,shadow);
+    parent->addChild(key);
 }
 Label *caption(Node *parent, const std::string &s,float size,float x,float y,float maxWidth,
                Color3B color = Color3B::WHITE) {
@@ -313,7 +326,41 @@ int planNeighbor(int id,int step) {
     int index=int(std::find(order.begin(),order.end(),id)-order.begin());
     return order[(index+ice::houseRoomCount*2+step)%ice::houseRoomCount];
 }
+const Color4B blueEdge(20,70,138,255);
+void globeFrame(Node *item,float radius,bool active) {
+    auto frame=DrawNode::create();
+    item->addChild(frame);
+    auto ring=[&](float y,float size,Color4F color) {
+        frame->drawSolidCircle({0,y*radius},radius*size,0,112,color);
+    };
+    ring(-.055f,1.015f,{.035f,.13f,.35f,.23f});
+    ring(-.022f,1,{.08f,.32f,.63f,1});
+    ring(0,1,white);
+    ring(-.009f,.976f,active?Color4F(.90f,.40f,.035f,1):Color4F(.10f,.57f,.89f,1));
+    ring(.009f,.968f,active?Color4F(1,.79f,.13f,1):Color4F(.42f,.89f,1,1));
+    ring(.028f,.945f,active?Color4F(1,.95f,.59f,1):Color4F(.83f,.99f,1,1));
+    ring(0,.922f,{.11f,.30f,.51f,1});
+    // Glass highlights on the lip, outside the furniture stencil.
+    auto glints=DrawNode::create();
+    item->addChild(glints,2);
+    glints->setScale(radius);
+    for(float a:{2.36f,.68f}) {
+        Vec2 p(.956f*std::cos(a),.956f*std::sin(a));
+        const float r=a>1?.086f:.056f;
+        for(int i=0;i<4;++i) {
+            Vec2 u(i%2?0:r,i%2?r:0),v(-u.y,u.x);
+            if(i>=2) {u=-u;v=-v;}
+            const Vec2 inner=p+(u+v)*.21f;
+            glints->drawTriangle(p,p+u,inner,white);
+            glints->drawTriangle(p,inner,p+v,white);
+        }
+    }
+}
 void chevron(Node *parent,float x,float y,int direction) {
+    ellipse(parent,x,y-3,36,36,Color4F(.04f,.24f,.56f,.83f));
+    ellipse(parent,x,y,36,36,white);
+    ellipse(parent,x,y,32,32,Color4F(.04f,.49f,.86f,1));
+    ellipse(parent,x,y+6,28,25,Color4F(.13f,.74f,.98f,1));
     auto icon=DrawNode::create();
     parent->addChild(icon,4);
     for(float dy:{-12.f,12.f})
@@ -326,22 +373,27 @@ void InteriorRoom::movePlan(float offset) {
         auto item=circles[i+2];
         float dx=i*spacing+offset;
         item->setPosition(safe.getMidX()+dx,rowY);
-        float size=1-.34f*std::min(1.f,std::abs(dx)/spacing);
-        item->setScale(size);
+        // Taper the outer previews away as the next neighbor slides in.
+        const float distance=std::abs(dx)/spacing;
+        item->setVisible(distance<2);
+        const float scale=distance<=1 ? 1-.34f*distance : .66f*(2-distance);
+        item->setScale(std::max(.001f,scale));
     }
 }
 void InteriorRoom::stepPlan(int step) {
     // Slide from the current drag position. Keep the layout in sync
     // with the focused room even if rotation interrupts the transition.
     const float offset=circles[2]->getPositionX()-safe.getMidX();
-    focusRoom=planNeighbor(focusRoom,step);
-    render();
-    movePlan(offset+step*spacing);
-    for(int i=-2;i<=2;++i) {
-        auto c=circles[i+2];
-        c->runAction(EaseSineOut::create(MoveTo::create(.18f,{safe.getMidX()+i*spacing,rowY})));
-        c->runAction(EaseSineOut::create(ScaleTo::create(.18f,i==0?1.f:.66f)));
+    if (step!=0) {
+        focusRoom=planNeighbor(focusRoom,step);
+        render();
+    } else if (offset==0) {
+        return;
     }
+    const float from=offset+step*spacing;
+    movePlan(from);
+    controls->runAction(EaseSineOut::create(ActionFloat::create(.18f,from,0,
+        [this](float x){movePlan(x);})));
 }
 void InteriorRoom::enterPlan(bool openShop) {
     if (!ice::roomUnlocked(focusRoom,mapLevel)) {
@@ -363,36 +415,38 @@ void InteriorRoom::drawPlan() {
     controls->setPosition(safe.getMidX()-360*scale,safe.getMinY());
     top=size.height/scale-96;
     viewportRect=safe;
-    const bool compact=size.width>size.height;
-    const float r=std::min(size.width/scale*.357f,(top-(compact?282:390))*.47f);
+    const bool compact=top<1100;
+    const float r=std::min(size.width/scale*.342f,(top-(compact?278:530))*.50f);
     radius=r*scale;
-    spacing=radius*(compact?2.04f:1.72f);
-    const float center=(top+(compact?126:100))*.5f;
+    spacing=radius*(size.width>size.height?2.16f:1.70f);
+    const float center=(top+110)*.5f;
     rowY=safe.getMinY()+center*scale;
-    auto backdrop=LayerGradient::create(Color4B(233,240,228,255),Color4B(252,244,227,255));
-    backdrop->setContentSize(display.size);addChild(backdrop);
-    auto orbit=DrawNode::create();addChild(orbit);
-    for(int i=0;i<3;++i)
-        orbit->drawCircle({safe.getMidX(),rowY},radius*(1.13f+i*.22f),0,144,false,
-                          Color4F(.35f,.52f,.42f,.13f));
+
+    // Anchor the panorama near the ice so the cabins remain visible in landscape.
+    auto sky=Sprite::create("images/background/bg_01.jpg");
+    const auto art=sky->getContentSize();
+    const float cover=std::max(display.size.width/art.width,display.size.height/art.height);
+    sky->setAnchorPoint({.5f,0});
+    sky->setScale(cover);
+    sky->setPosition(display.getMidX(),(display.size.height-art.height*cover)*.13f);
+    addChild(sky);
+
     auto order=planOrder();
-    int position=int(std::find(order.begin(),order.end(),focusRoom)-order.begin())+1;
-    header(focusRoom,position);
+    header(compact);
     for(int i=-2;i<=2;++i) {
         int id=planNeighbor(focusRoom,i);
         auto item=Node::create();circles[i+2]=item;
         addChild(item,1);
         const bool open=ice::roomUnlocked(id,mapLevel);
-        ellipse(item,0,-radius*.039f,radius*1.015f,radius*1.015f,Color4F(.15f,.26f,.21f,.13f));
-        ellipse(item,0,0,radius,radius,i==0?teal:Color4F(.57f,.65f,.56f,1));
-        ellipse(item,0,0,radius*.979f,radius*.979f,white);
+        globeFrame(item,radius,i==0);
         auto mask=DrawNode::create();
-        mask->drawSolidCircle(Vec2::ZERO,radius*.945f,0,112,white);
+        mask->drawSolidCircle(Vec2::ZERO,radius*.904f,0,112,white);
         auto disc=ClippingNode::create(mask);item->addChild(disc);
-        ellipse(disc,0,0,radius,radius,Color4F(.77f,.80f,.70f,1));
+        ellipse(disc,0,0,radius,radius,Color4F(.80f,.91f,.98f,1));
         auto layer=Node::create();disc->addChild(layer,1);
         auto rect=interior::planRoom(id);
-        float k=1.58f*radius/std::max(rect.size.width,rect.size.height);
+        // Cover the circular window without stretching the room or its contents.
+        const float k=1.85f*radius/std::min(rect.size.width,rect.size.height);
         layer->setPosition(-rect.getMidX()*k,-rect.getMidY()*k);
         layer->setScale(k);
         const auto &design=market::wallet().room(id);
@@ -400,58 +454,76 @@ void InteriorRoom::drawPlan() {
         for(const auto &p:design.pieces) interior::planPiece(layer,p,id);
         if (!open) {
             auto tint=Node::create();disc->addChild(tint,3);
-            ellipse(tint,0,0,radius,radius,Color4F(.067f,.144f,.121f,.51f));
+            ellipse(tint,0,0,radius,radius,Color4F(.045f,.13f,.30f,.49f));
             auto lock=Node::create();tint->addChild(lock);
-            lock->setScale(radius/99.f);
-            ellipse(lock,0,0,22,22,navy);
-            padlock(lock,0,-3);
+            lock->setScale(radius/162.f);
+            padlock(lock);
+            // Portrait leaves just the edge of each adjacent preview visible.
+            if (i==0 || spacing+.46f*radius<=size.width*.5f)
+                caption(lock,tr("level")+" "+std::to_string(ice::roomSpecs[id].clearLevel),
+                        31,0,-55,209)->enableOutline(blueEdge,3);
         }
     }
     movePlan(0);
-    const float dots=center-r-(compact?22:40);
-    const float gap=std::min(33.f,460.f/ice::houseRoomCount);
+    const float dots=center-r-(compact?38:64);
+    gameUI::panel(controls,227,dots-19,266,38,Color4F(.04f,.22f,.50f,.60f),19);
     for(int j=0;j<ice::houseRoomCount;++j) {
-        bool active=order[j]==focusRoom;
-        float x=360+(j-(ice::houseRoomCount-1)*.5f)*gap;
-        if(active) gameUI::panel(controls,x-13,dots-6,26,12,teal,6);
-        else ellipse(controls,x,dots,5,5,Color4F(.69f,.73f,.66f,1));
+        const bool active=order[j]==focusRoom;
+        float x=360+(j-(ice::houseRoomCount-1)*.5f)*35;
+        if(active) gameUI::panel(controls,x-13,dots-7,26,14,Color4F(1,.84f,.19f,1),7);
+        else ellipse(controls,x,dots,6,6,white);
     }
-    const float title=center+r+(compact?42:82);
-    caption(controls,tr(ice::roomSpecs[focusRoom].name),compact?40:52,360,title,512,ink);
-    if (!compact) caption(controls,tr("roomSwipe"),25,360,title+60,630,muted);
+    const float title=center+r+(compact?42:80);
+    caption(controls,tr(ice::roomSpecs[focusRoom].name),compact?44:55,360,title,552)
+        ->enableOutline(blueEdge,4);
+    if (!compact) caption(controls,tr("roomSwipe"),28,360,dots-72,630)->enableOutline(blueEdge,3);
     for(int sign:{-1,1}) {
-        float x=360+sign*(r+43);
-        ellipse(controls,x,center,33,33,teal);
+        const float x=360+sign*(r+48);
         chevron(controls,x,center,sign);
         targets.push_back({{x-43,center-46,86,92},[this,sign]{stepPlan(sign);},-1});
     }
-    const bool open=ice::roomUnlocked(focusRoom,mapLevel);
-    const float y=compact?30:std::max(40.f,dots*.5f-53);
-    if (open) {
-        button({45,y,299,83},tr("roomEnter"),true,[this]{enterPlan(false);});
-        button({360,y,315,83},tr("roomShop"),false,[this]{enterPlan(true);});
-    } else button({148,y,424,83},clearLabel(focusRoom),false,nullptr);
+    const float y=compact?72:std::max(74.f,(dots-85)*.5f);
+    if (ice::roomUnlocked(focusRoom,mapLevel)) {
+        for(bool shop:{false,true}) {
+            const float x=shop?530:190;
+            gameUI::picture(controls,shop?"btn_6.png":"btn_8.png",x,y,354,113);
+            caption(controls,tr(shop?"roomShop":"roomEnter"),34,x,y+5,280)
+                ->enableOutline(shop?blueEdge:Color4B(28,112,5,255),3);
+            targets.push_back({{x-162,y-49,324,98},[this,shop]{enterPlan(shop);},-1});
+        }
+    } else {
+        gameUI::picture(controls,"btn_8_gray.png",360,y,402,113);
+        caption(controls,clearLabel(focusRoom),34,360,y+5,322)->enableOutline(Color4B(46,68,93,255),3);
+    }
 }
-void InteriorRoom::header(int id,int position) {
-    const float inset=overview?0:std::max(0.f,safe.size.width/(2*controls->getScale())-376);
+void InteriorRoom::header(bool compact) {
+    const float inset=std::max(0.f,safe.size.width/(2*controls->getScale())-376);
     if (overview) {
-        const float y=controls->getPositionY()+top*controls->getScale();
-        gameUI::panel(this,0,y,display.size.width,display.size.height-y,navy,0);
+        auto cache=SpriteFrameCache::getInstance();
+        cache->addSpriteFramesWithFile("images/img_new.plist");
+        auto ribbon=Sprite::createWithSpriteFrameName("images/new/daily_Text.png");
+        ribbon->setScale(compact?.55f:.82f);
+        const float y=compact?top+34:top-91;
+        ribbon->setPosition(360,y);
+        controls->addChild(ribbon);
+        caption(controls,tr("roomPlan"),compact?41:55,360,y+(compact?11:17),compact?235:345)
+            ->enableOutline(Color4B(196,25,47,255),3);
+        chevron(controls,52-inset,top+44,-1);
+        targets.push_back({{10-inset,top+3,84,83},back,-1});
     } else {
         gameUI::panel(controls,-inset,top+3,365,90,navy,30);
+        button({14-inset,top+13,70,70},"",true,back);
+        auto arrow=DrawNode::create();
+        arrow->setPositionX(-inset);
+        arrow->drawSegment({55,top+61},{42,top+48},4,white);
+        arrow->drawSegment({42,top+48},{55,top+35},4,white);controls->addChild(arrow);
+        caption(controls,tr(ice::roomSpecs[roomId].name),32,223-inset,top+63,275);
+        caption(controls,tr(themes[draft.theme]),21,223-inset,top+27,275,Color3B(232,212,174));
     }
-    button({14-inset,top+13,70,70},"",true,back);
-    auto arrow=DrawNode::create();
-    arrow->setPositionX(-inset);
-    arrow->drawSegment({55,top+61},{42,top+48},4,white);
-    arrow->drawSegment({42,top+48},{55,top+35},4,white);controls->addChild(arrow);
-    const auto progress=std::to_string(position)+" / "+std::to_string(ice::houseRoomCount);
-    caption(controls,tr(overview?"roomPlan":ice::roomSpecs[id].name),32,223-inset,top+63,275);
-    caption(controls,overview?progress+"  ·  "+tr(ice::roomSpecs[id].name):tr(themes[draft.theme]),
-            21,223-inset,top+27,275,Color3B(232,212,174));
     if (!overview && !histories[roomId].empty())
         button({389+inset,top+18,100,60},tr("roomUndo"),true,[this]{undo();});
-    gameUI::panel(controls,510+inset,top+21,189,54,Color4F(.064f,.117f,.109f,1),25);
+    gameUI::panel(controls,510+inset,top+21,189,54,
+                  overview?Color4F(.035f,.19f,.45f,.84f):Color4F(.064f,.117f,.109f,1),25);
     coin(controls,541+inset,top+48,17);
     caption(controls,std::to_string(market::wallet().gold),27,638+inset,top+48,110,Color3B(255,220,110));
 }
@@ -460,7 +532,7 @@ void InteriorRoom::roomControls() {
     controls->setScale(scale);
     controls->setPosition(safe.getMidX()-360*scale,safe.getMinY()+16*scale);
     top=safe.size.height/scale-128;
-    header(roomId,0);
+    header();
     gameUI::panel(controls,0,-5,720,94,Color4F(.08f,.14f,.12f,.21f),32);
     gameUI::panel(controls,0,0,720,94,paper,32);
     button({14,14,211,66},tr("roomPlan"),false,[this]{togglePlan();});
@@ -814,6 +886,7 @@ void InteriorRoom::begin(Vec2 point) {
     if (previewing() || !viewportRect.containsPoint(point)) return;
     if (!overview && overControls(point)) return;
     if (overview) {
+        controls->stopAllActions();
         for(auto item:circles) item->stopAllActions();
         movePlan(0);
         swiping=true;
@@ -879,8 +952,10 @@ void InteriorRoom::end(Vec2 point,bool cancelled) {
         int step=cancelled?0:interior::swipeStep(delta.x,delta.y,spacing);
         if (!cancelled && delta.length()<22) {
             if (touchedRoom>=0) {enterPlan(false);return;}
-            if (std::abs(start.y-rowY)<radius && std::abs(start.x-safe.getMidX())>=radius)
-                step=start.x<safe.getMidX()?-1:1;
+            for(int sign:{-1,1}) {
+                const auto side=circles[2+sign];
+                if (start.distance(side->getPosition())<=radius*side->getScale()) step=sign;
+            }
         }
         stepPlan(step);
         return;

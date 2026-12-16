@@ -11,7 +11,41 @@
 #include <cmath>
 #include <sstream>
 
+static std::time_t midnight(int month,int day) {
+    std::tm t{};
+    t.tm_year=124; t.tm_mon=month-1; t.tm_mday=day; t.tm_isdst=-1;
+    return std::mktime(&t);
+}
+static void dailyCountdown() {
+    for (auto month:{3,11}) {
+        // Spring and fall daylight-saving boundaries in North America.
+        const int start=month==3 ? 10 : 3;
+        ice::Rewards wallet;
+        for(int i=0;i<7;++i) {
+            const auto now=midnight(month,start+i);
+            const auto next=midnight(month,start+i+1);
+            const auto ready=wallet.dailyStatus(now);
+            assert(ready.next==i && ready.claimed==i && ready.secondsLeft==0);
+            for(int j=0;j<7;++j) assert(ready.revealed(j)==(j<=i));
+            assert(wallet.claim(ice::localDay(now)));
+            const auto saved=wallet.encode(3);
+            ice::Rewards reopened;
+            unsigned revision=0;
+            assert(reopened.decode(saved,revision));
+            const auto waiting=reopened.dailyStatus(now);
+            assert(waiting.next==-1 && waiting.claimed==i+1);
+            assert(waiting.secondsLeft==std::difftime(next,now));
+            assert(reopened.dailyStatus(next-1).secondsLeft==1);
+            assert(!reopened.claim(ice::localDay(next-1)) && reopened.encode(3)==saved);
+            for(int j=0;j<7;++j) assert(waiting.revealed(j)==(j<=i));
+            assert(reopened.dailyStatus(next).next==(i+1)%7);
+            assert(reopened.dailyStatus(midnight(month,start+i+2)).next==0);
+        }
+    }
+}
+
 int main() {
+    dailyCountdown();
     // Check successive local calendar dates, including the US daylight-saving transition.
     std::tm t{};
     t.tm_year=124; t.tm_mon=2; t.tm_mday=9; t.tm_hour=12; t.tm_isdst=-1;

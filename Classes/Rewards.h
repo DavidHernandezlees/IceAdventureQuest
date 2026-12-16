@@ -18,6 +18,13 @@ constexpr int boosterPrice = 100;
 int localDay(std::int64_t seconds);
 int smileGoal(int level);
 
+// Zero-based claim index, or -1 while waiting. Revealed days include
+// today's available prize, but only previously claimed days get a check.
+struct DailyStatus {
+    int next, claimed, secondsLeft;
+    bool revealed(int index) const { return index<claimed || index==next; }
+};
+
 struct Rewards {
     int gold = 1000, day = -1, streak = 0;
     std::int64_t videoTime = 0;
@@ -50,6 +57,7 @@ struct Rewards {
     int roomPrice(const RoomDesign &next, int mapLevel) const;
     bool applyRoom(const RoomDesign &next, int mapLevel, int approvedCoins=0, int roomIndex=0);
     int nextDay(int today) const;
+    DailyStatus dailyStatus(std::int64_t now) const;
     bool claim(int today);
     bool claimStarChest(int stars, int firstBooster, int secondBooster);
     bool video(std::int64_t now);

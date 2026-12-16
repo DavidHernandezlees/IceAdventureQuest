@@ -55,6 +55,19 @@ static void mechanics() {
     Puzzle reversed(level,42);
     assert(reversed.playerSwap(11,12) && !reversed.tutorial());
 
+    // The two guided swaps on level 2 teach the color of a line rocket.
+    Puzzle rockets(readLevel("level/2.txt"),42);
+    assert(rockets.tutorial() && rockets.tutorial()->hand==Swap(40,39));
+    assert(rockets.playerSwap(40,39));
+    settle(rockets);
+    assert(rockets.pieces[57].power==Power::Column && rockets.pieces[57].color==3);
+    assert(rockets.tutorial() && rockets.tutorial()->hand==Swap(60,59));
+    assert(rockets.playerSwap(60,59));
+    const auto line=rockets.resolve(0);
+    assert(line.fired);
+    for(int i=57%rockets.width;i<int(rockets.pieces.size());i+=rockets.width)
+        if(rockets.playable(i)) assert(std::count(line.hit.begin(),line.hit.end(),i)==1);
+
     auto planes = readLevel("level/39.txt");
     Puzzle authored(planes,42);
     assert(std::count_if(authored.pieces.begin(), authored.pieces.end(),

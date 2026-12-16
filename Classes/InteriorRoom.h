@@ -38,7 +38,7 @@ private:
     void movePlan(float offset);
     void stepPlan(int step);
     void enterPlan(bool openShop);
-    void header(int room,int position);
+    void header(bool compact=false);
     void roomControls();
     void popup(float w,float h);
     void closeButton(float x,float y);

@@ -76,6 +76,8 @@
   "food": "食物",
   "soap": "肥皂",
   "hammerHint": "點選一個方塊或障礙物敲擊它。",
+  "rowHint": "配對相同顏色，消除整排。",
+  "columnHint": "配對相同顏色，消除整列。",
   "stripeHint": "點選寶石，消除它所在的行和列。",
   "bombHint": "點選寶石，炸開周圍的方塊。",
   "rainbowHint": "點選寶石，消除所有同色寶石。",

@@ -12,6 +12,7 @@ class GameScene : public cocos2d::Scene {
     bool start(int stage);
     void playBoardEntrance();
     void refresh();
+    void refreshHint();
     void initScoreMeter();
     void updateScoreMeter(int score);
     void chooseBooster(int index);
