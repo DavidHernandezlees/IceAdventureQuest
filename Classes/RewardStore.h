@@ -9,6 +9,7 @@ bool change(const std::function<bool(ice::Rewards &)> &operation);
 void refreshStore();
 std::string price(int product);
 bool buyProduct(int product);
+bool videoAvailable();
 bool watch();
 void leaveVideo();
 bool privacyRequired();

@@ -6,7 +6,7 @@ def androidEngine = rootProject.file('engine/cocos/platform/android')
 
 android {
     namespace 'org.cocos2dx.lib'
-    compileSdk 35
+    compileSdk 29
     defaultConfig { minSdk 23 }
     buildFeatures {
         aidl true

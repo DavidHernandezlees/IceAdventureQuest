@@ -45,7 +45,7 @@ Open the map from the pause menu or from the title after clearing level 1. The m
 | --- | --- |
 | Pet home | Swipe through the circular room previews and tap the center to enter. Locked rooms show the level to clear. |
 | Daily bonus | Starting at level 5, claim once per local calendar day. The seven days give 100 coins, a hammer, a stripe, 300 coins, a bomb, a rainbow and 500 coins. Today’s prize is visible while future gifts stay wrapped. After collection a check appears and the button counts down to local midnight. Missing a day restarts the sequence. |
-| Watch Video | On Android, finish a rewarded ad to receive 100 coins. The next reward becomes available one hour later. |
+| Watch Video | In the Android AdMob build, finish a rewarded ad to receive 100 coins. The next reward becomes available one hour later. |
 | Shop | Buy food, soap and board boosters with earned coins under **Supplies**. The two one-time Play bundles include gold plus hammers, stripes and bombs. The coin counter’s **+** opens the six coin packs. |
 | Pets | Open the pet room at level 6. The other four penguins open at map levels 31, 61, 91 and 121. Feed and wash them to earn smiles. Leveling up unlocks additional headwear. Tap the dress button to cycle accessories. |
 
@@ -91,7 +91,9 @@ A new wallet starts with 1,000 coins, three hammers, one cross blast, three bomb
 
 ### Android store configuration
 
-Debug builds use Google’s rewarded test ad. For a release, set `admobAppId` and `rewardedAdUnitId` in your local Gradle properties and configure privacy messages in AdMob. The video screen offers privacy options where required. The ad reward is delivered by the SDK’s earned-reward callback.
+The standard Android build uses API 29 and keeps Play Billing. It hides **Watch Video** because the current Google Mobile Ads libraries require a newer compile SDK. To include rewarded ads, install Android SDK Platform 35 alongside Platform 29 and run `.\gradlew.bat :app:assembleDebug -PwithAdMob=true`. You can also set `withAdMob=true` in your local Gradle properties for Android Studio and `run-android.cmd`. This option compiles the app against API 35. Both builds keep minSdk 23 and targetSdk 28.
+
+AdMob debug builds use Google’s rewarded test ad. For a release, set `admobAppId` and `rewardedAdUnitId` in your local Gradle properties and configure privacy messages in AdMob. The video screen offers privacy options where required. The ad reward is delivered by the SDK’s earned-reward callback.
 
 To test paid items on Google Play, configure the app package `com.iceadventurequest.frosttrail`, copy its base64 licensing public key into the Gradle property `playBillingPublicKey`, and activate these one-time products in Play Console. Provide a backwards-compatible **Buy** option for each. Prices come from Play in the player’s currency.
 
@@ -114,7 +116,7 @@ This implementation verifies Play signatures locally and records the purchase to
 | --- | --- |
 | Cocos2d-x | 3.17.2, engine source and platform libraries bundled |
 | Gradle wrapper / Android Gradle Plugin | 8.9 / 8.7.3 |
-| Android compile SDK / Build Tools | 35 / 34.0.0 |
+| Android compile SDK / Build Tools | 29 / 34.0.0 |
 | Android NDK / CMake | 19.2.5345600 (r19c) / 3.22.1 |
 | Android minimum / target API | 23 / 28 |
 

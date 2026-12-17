@@ -71,6 +71,13 @@ bool buyProduct(int product) {
     return false;
 #endif
 }
+bool videoAvailable() {
+#if CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID
+    return cocos2d::JniHelper::callStaticBooleanMethod(activity,"videoAvailable");
+#else
+    return true;
+#endif
+}
 bool watch() {
 #if CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID
     return cocos2d::JniHelper::callStaticBooleanMethod(activity,"watch");

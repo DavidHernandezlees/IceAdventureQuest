@@ -14,9 +14,9 @@ if errorlevel 1 exit /b 1
 set "SDKMANAGER=%ANDROID_HOME%\cmdline-tools\12.0\bin\sdkmanager.bat"
 :install
 echo Android SDK location: "%ANDROID_HOME%"
-call "%SDKMANAGER%" "--sdk_root=%ANDROID_HOME%" --include_obsolete "platform-tools" "platforms;android-35" "build-tools;34.0.0" "cmake;3.22.1" "ndk;19.2.5345600"
+call "%SDKMANAGER%" "--sdk_root=%ANDROID_HOME%" --include_obsolete "platform-tools" "platforms;android-29" "build-tools;34.0.0" "cmake;3.22.1" "ndk;19.2.5345600"
 if errorlevel 1 exit /b 1
-for %%F in ("platform-tools\adb.exe" "platforms\android-35\android.jar" "build-tools\34.0.0\aapt2.exe" "cmake\3.22.1\bin\cmake.exe" "ndk\19.2.5345600\source.properties") do (
+for %%F in ("platform-tools\adb.exe" "platforms\android-29\android.jar" "build-tools\34.0.0\aapt2.exe" "cmake\3.22.1\bin\cmake.exe" "ndk\19.2.5345600\source.properties") do (
     if not exist "%ANDROID_HOME%\%%~F" (
         echo Missing SDK component: %%~F. Run setup again and accept the requested SDK licenses.
         exit /b 1

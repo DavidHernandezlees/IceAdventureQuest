@@ -12,6 +12,8 @@ def adsUnit = providers.gradleProperty('rewardedAdUnitId').orElse('').get()
 def storeKey = providers.gradleProperty('playBillingPublicKey').orElse('').get()
 def sampleApp = 'ca-app-pub-3940256099942544~3347511713'
 def embedded = providers.gradleProperty('embedGameAssets').isPresent()
+// Mobile Ads 24 requires a newer platform than the standard API 29 build.
+def withAdMob = providers.gradleProperty('withAdMob').map { it.toBoolean() }.orElse(false).get()
 
 android {
     buildFeatures { buildConfig true }
@@ -20,7 +22,7 @@ android {
         targetCompatibility JavaVersion.VERSION_1_8
     }
     namespace 'com.iceadventurequest.game'
-    compileSdk 35
+    compileSdk = withAdMob ? 35 : 29
     ndkVersion '19.2.5345600'
     defaultConfig {
         applicationId 'com.iceadventurequest.frosttrail'
@@ -31,7 +33,7 @@ android {
         buildConfigField 'boolean', 'USE_OBB', (!embedded).toString()
         manifestPlaceholders = [adsAppId: adsApp ?: sampleApp, gameLabel: 'Ice Adventure Quest 2021']
         buildConfigField 'String', 'BILLING_KEY', groovy.json.JsonOutput.toJson(storeKey)
-        buildConfigField 'String', 'VIDEO_UNIT', groovy.json.JsonOutput.toJson(adsApp ? adsUnit : '')
+        buildConfigField 'String', 'VIDEO_UNIT', groovy.json.JsonOutput.toJson(withAdMob && adsApp ? adsUnit : '')
         ndk { abiFilters.addAll(requestedAbi ? [requestedAbi] : supportedAbis) }
         externalNativeBuild {
             cmake { arguments '-DANDROID_STL=c++_static' }
@@ -40,7 +42,7 @@ android {
     buildTypes {
         debug {
             manifestPlaceholders = [adsAppId: sampleApp]
-            buildConfigField 'String', 'VIDEO_UNIT', '"ca-app-pub-3940256099942544/5224354917"'
+            if (withAdMob) buildConfigField 'String', 'VIDEO_UNIT', '"ca-app-pub-3940256099942544/5224354917"'
             if (project.hasProperty('starsPreview')) {
                 applicationIdSuffix '.chalet.stars'
                 manifestPlaceholders.gameLabel = 'Ice Adventure Quest - Stars & Boosters'
@@ -58,6 +60,7 @@ android {
             version '3.22.1'
         }
     }
+    sourceSets.main.java.srcDir(withAdMob ? 'src/admob/java' : 'src/standard/java')
     if (embedded) sourceSets.main.assets.srcDir rootProject.file('Resources')
 }
 
@@ -111,7 +114,9 @@ androidComponents {
 }
 dependencies {
     implementation project(':cocos-android')
-    implementation 'com.google.android.gms:play-services-ads:24.9.0'
-    implementation 'com.google.android.ump:user-messaging-platform:4.0.0'
+    if (withAdMob) {
+        implementation 'com.google.android.gms:play-services-ads:24.9.0'
+        implementation 'com.google.android.ump:user-messaging-platform:4.0.0'
+    }
     implementation 'com.android.billingclient:billing:8.0.0'
 }
