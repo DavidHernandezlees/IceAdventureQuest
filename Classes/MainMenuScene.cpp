@@ -303,13 +303,15 @@ void MainMenuScene::map(int stage, int previousStage) {
         auto b=static_cast<ui::Button *>(daily->getChildByName("_btn_daily"));
         b->loadTextures("images/plist/UI/daily1Lock.png","images/plist/UI/daily1Lock.png","",ui::Widget::TextureResType::PLIST);
     }
-    bind(overlay,"btn_video",MapPage::Video);
+    if (market::videoAvailable()) {
+        bind(overlay,"btn_video",MapPage::Video);
+        bounceIcon(overlay->getChildByName("btn_video"),2.4f);
+    }
     bind(overlay,"btn_onetime",MapPage::Shop);
     bind(overlay,"btn_pets",MapPage::Pets);
     bind(overlay,"coin_bar",MapPage::Coins);
     bind(overlay->getChildByName("coin_bar"),"btn_plus",MapPage::Coins);
     auto pets = static_cast<ui::Button *>(overlay->getChildByName("btn_pets"));
-    bounceIcon(overlay->getChildByName("btn_video"),2.4f);
     bounceIcon(overlay->getChildByName("btn_onetime"),2.2f);
     bounceIcon(pets,2.6f);
     auto design=InteriorRoom::mapButton([this]{feature(MapPage::Interior);});

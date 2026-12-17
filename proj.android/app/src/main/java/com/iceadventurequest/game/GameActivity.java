@@ -9,9 +9,6 @@ import android.util.Base64;
 import android.view.InputDevice;
 import android.view.MotionEvent;
 import com.android.billingclient.api.*;
-import com.google.android.gms.ads.*;
-import com.google.android.gms.ads.rewarded.*;
-import com.google.android.ump.*;
 import org.cocos2dx.lib.Cocos2dxActivity;
 import org.cocos2dx.lib.Cocos2dxHelper;
 import java.io.File;
@@ -30,9 +27,8 @@ public class GameActivity extends Cocos2dxActivity {
     private static volatile GameActivity active;
     private final Map<Integer, ProductDetails> catalog = new ConcurrentHashMap<>();
     private BillingClient billing;
-    private boolean videoBusy, storeOpened, connecting;
-    private int videoRequest;
-    private volatile boolean privacyRequired;
+    private boolean storeOpened, connecting;
+    private final RewardedVideo video = new RewardedVideo(this);
     private SharedPreferences journal;
 
     private static native void scrollWheel(float x, float y, float ticks);
@@ -94,8 +90,8 @@ public class GameActivity extends Cocos2dxActivity {
         journal = getSharedPreferences("reward-delivery", MODE_PRIVATE);
         active = this;
     }
-    private boolean alive() { return active == this && !isFinishing() && !isDestroyed(); }
-    private void status(int code) {
+    boolean alive() { return active == this && !isFinishing() && !isDestroyed(); }
+    void status(int code) {
         if (alive()) runOnGLThread(() -> { if (alive()) serviceStatus(code); });
     }
     @Override protected void onResume() {
@@ -223,69 +219,37 @@ public class GameActivity extends Cocos2dxActivity {
             });
         });
     }
+    public static boolean videoAvailable() {
+        return !BuildConfig.VIDEO_UNIT.isEmpty();
+    }
     public static boolean watch() {
         GameActivity a = active;
-        if (a == null || BuildConfig.VIDEO_UNIT.isEmpty()) return false;
+        if (a == null || !videoAvailable()) return false;
         a.runOnUiThread(() -> {
-            if (!a.alive() || a.videoBusy) return;
+            if (!a.alive()) return;
             if (a.journal.getLong("video",0) != 0) { a.recover(); return; }
-            a.videoBusy = true;
-            a.status(1);
-            int request = ++a.videoRequest;
-            if (BuildConfig.DEBUG) a.initializeAds(request);
-            else a.requestConsent(request);
+            a.video.show();
         });
         return true;
     }
     public static void leaveVideo() {
         GameActivity a = active;
-        if (a != null) a.runOnUiThread(() -> { ++a.videoRequest; a.videoBusy = false; });
+        if (a != null) a.runOnUiThread(a.video::leave);
     }
     public static boolean privacyRequired() {
         GameActivity a = active;
-        return a != null && a.privacyRequired;
+        return a != null && a.video.privacyRequired();
     }
     public static void privacyOptions() {
         GameActivity a = active;
         if (a != null) a.runOnUiThread(() -> {
-            if (a.alive()) UserMessagingPlatform.showPrivacyOptionsForm(a, error -> { if (error != null) a.status(2); });
+            if (a.alive()) a.video.privacyOptions();
         });
     }
-    private void requestConsent(int request) {
-        ConsentInformation info = UserMessagingPlatform.getConsentInformation(this);
-        Runnable after = () -> {
-            privacyRequired = info.getPrivacyOptionsRequirementStatus() == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED;
-            if (!alive() || videoRequest != request) return;
-            if (info.canRequestAds()) initializeAds(request);
-            else { videoBusy = false; status(2); }
-        };
-        info.requestConsentInfoUpdate(this, new ConsentRequestParameters.Builder().build(),
-                () -> { if (alive() && videoRequest == request) UserMessagingPlatform.loadAndShowConsentFormIfRequired(this, error -> after.run()); },
-                error -> after.run());
-    }
-    private void initializeAds(int request) {
-        MobileAds.initialize(this, initialization -> runOnUiThread(() -> loadVideo(request)));
-    }
-    private void loadVideo(int request) {
-        if (!alive() || videoRequest != request) return;
-        RewardedAd.load(this, BuildConfig.VIDEO_UNIT, new AdRequest.Builder().build(), new RewardedAdLoadCallback() {
-            @Override public void onAdFailedToLoad(LoadAdError error) { if (videoRequest == request) { videoBusy=false; status(2); } }
-            @Override public void onAdLoaded(RewardedAd ad) {
-                if (videoRequest != request) return;
-                if (!alive() || !hasWindowFocus()) { videoBusy=false; status(3); return; }
-                final boolean[] earned = {false};
-                ad.setFullScreenContentCallback(new FullScreenContentCallback() {
-                    @Override public void onAdFailedToShowFullScreenContent(AdError error) { videoBusy=false; status(2); }
-                    @Override public void onAdDismissedFullScreenContent() { videoBusy=false; if (!earned[0]) status(3); }
-                });
-                ad.show(GameActivity.this, ignored -> {
-                    earned[0] = true;
-                    long now = System.currentTimeMillis()/1000;
-                    if (journal.edit().putLong("video",now).commit()) sendVideo(now);
-                    else status(6);
-                });
-            }
-        });
+    void videoEarned() {
+        long now = System.currentTimeMillis()/1000;
+        if (journal.edit().putLong("video",now).commit()) sendVideo(now);
+        else status(6);
     }
     private void sendVideo(long earnedAt) {
         runOnGLThread(() -> {
